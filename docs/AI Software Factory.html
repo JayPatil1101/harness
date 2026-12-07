@@ -878,8 +878,37 @@ function miniBuild(items, pre) {
   return { svg: `<svg class="pic" viewBox="0 0 ${MW} ${MH}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>${defs}</defs>${L.map((l) => l.join("")).join("")}</svg>`, solids, segs, groups, dots, texts };
 }
 // The card's inside: the part's own icon, name and kind, the picture, one sentence.
-function tipHTML(n, sc, pre) {
-  return `<div class="hd"><svg viewBox="-28 -28 56 56" aria-hidden="true">${ICON[n.icon](n.col)}</svg><span class="tt">${esc(n.label)}</span><span class="kd" style="color:${n.col}">${esc(sc.kind)}</span></div>${miniBuild(sc.items, pre).svg}<p class="say">${esc(sc.say)}</p>`;
+// Hover card: why this part is needed, where the idea comes from, and what breaks without it.
+const WHY = {
+  "owner":"Only a person can decide what is worth building and say \"yes, this is right\" on a real phone. Anthropic and OpenAI both keep a human at the key decision points. Without one, the factory happily builds the wrong thing, fast.",
+  "techlead":"Someone has to own the machine: approve big calls and free stuck work. OpenAI's harness write-up puts it simply: humans steer, agents do the work. Without one, a single stuck card or bad call quietly blocks everything.",
+  "spec":"One short page that says what to build and how we will know it is done. Anthropic's long-running agent harness starts from a written feature list for the same reason. Without it, agents guess what you meant and call half-done work finished.",
+  "planner":"Breaks the goal into small cards a builder can finish in one go. Anthropic found agents fail when they try to build everything at once. Without it, builders take on huge jobs, run out of room and leave things half-done.",
+  "critic":"Checks the plan before any code is written. This is Anthropic's evaluator-optimizer pattern: one AI makes, another checks. Without it, a missing step or a loop in the plan wastes a whole build before anyone notices.",
+  "cards":"Each card is one small, testable job with the files it may touch. Small, clear jobs are what both Anthropic and OpenAI found agents do well. Without cards, work overlaps, nobody knows what is done, and nothing can be retried.",
+  "queue":"Holds a card until everything it depends on has merged, the way build tools like Make run steps in order. Without it, a builder starts on top of code that does not exist yet, and fails or builds on the wrong version.",
+  "governor":"Reads the weekly usage before each wave and slows or stops the factory, like the stop-the-line cord in Toyota plants. Without it, one run can burn the whole week's limit and leave nothing for the rest of the week.",
+  "wave":"Picks cards that touch different files, so two builders never edit the same file at once. Anthropic's Claude Code tips give parallel agents separate copies of the code for this reason. Without it, builders overwrite each other's work.",
+  "lead":"Hands one card to each builder and waits; it never writes code itself. This is Anthropic's orchestrator-workers pattern. Without a lead that stays out of the code, it fills its memory with details and loses track of the plan.",
+  "builders":"Each builder does one card in its own copy of the code and must pass its tests to finish. Anthropic's harness has agents finish one feature at a time and leave things clean. Without this, agents say \"done\" when the code doesn't run.",
+  "attacker":"Writes extra tests whose only job is to break the new code. This is red-teaming, which Anthropic and OpenAI both use before a release. Without it, builders test only the happy path, and bugs a real user hits in minutes ship as passed.",
+  "gate":"Plain code that runs the tests itself and never takes an AI's word that they passed. OpenAI's harness leans on checks the code enforces, not on promises. Without it, an agent that says \"all tests pass\" gets merged even when they fail.",
+  "security":"Only risky cards get a security review, and a refuter tries to disprove each finding so false alarms drop out. Anthropic ships a security review for Claude Code. Without it, a leaked key or an open door to user data can ship unnoticed.",
+  "reviewer":"Reads only the code and the card, with a fresh mind, and must point to a real line. Anthropic suggests having a second Claude check the first one's work. Without it, the mistakes a builder can't see in its own work go straight in.",
+  "decide":"Plain code reads every check and gives one answer: pass, fix (two tries at most) or stuck. A rule in code can't be talked around. Without it, an AI could argue a failing card into passing, or keep fixing the same card forever.",
+  "ci":"Runs every test on the whole batch together, in the cloud. Two cards that each pass alone can still break each other. Without it, those clashes slip into the shared code and surface later, when they are much harder to trace.",
+  "train":"Merges passed cards in small batches and, if a batch fails, finds the bad card. This is a merge queue, as used at GitHub and Uber. Without it, one bad card breaks the shared code and blocks every builder at once.",
+  "main":"The shared code that always works, because only fully tested cards get in. This is the \"not rocket science\" rule behind Rust's bors bot: keep main passing. Without it, every new card starts on broken code and errors pile up.",
+  "report":"A plain daily script counts cards and usage and says who needs to act. Without it, stuck work and a fast-burning budget stay hidden until it is too late to fix them cheaply.",
+  "learn":"Checks the checkers with planted bugs and known answers, like the mutation testing Google uses. Without it, a test that quietly stopped catching anything keeps saying \"pass\", and you trust broken code.",
+  "lessons":"Every failure becomes a written lesson, then a rule and a check. This is the heart of compound engineering (from Every): each mistake makes the next build easier. Without it, the factory makes the same mistake again and again.",
+  "host":"An always-on computer runs the factory in shifts, after a dummy run proves it works. Anthropic's long-running agent work shows agents need a stable place to keep going. Without it, a laptop going to sleep kills a build halfway.",
+  "model":"A cheap model for easy cards, the strongest one for risky cards. Anthropic calls this routing. Without it, you either pay top price for simple work or trust a weak model with code that can hurt users.",
+  "github":"Holds the one true copy of the code and runs the tests on every batch before it can merge. Without it, there is no history to roll back to and no way to stop a bad change before it spreads.",
+  "ledger":"The factory's notebook of every card, proof and verdict; only scripts write it. Anthropic's long-running harness keeps progress in files, not in chat memory. Without it, after a crash or a new session nobody knows what was done or proven."
+};
+function tipHTML(n, sc) {
+  return `<div class="hd"><span class="tt">${esc(n.label)}</span><span class="kd" style="color:${n.col}">${esc(sc.kind)}</span></div><p class="say">${esc(WHY[n.id] || sc.say)}</p>`;
 }
 const TIP_CSS = `.tip{width:424px;box-sizing:border-box;padding:12px 12px 10px;background:#fff;border:1px solid #E5E5EA;border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.12);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Helvetica Neue",Arial,sans-serif}
 .tip text{font-family:inherit}
