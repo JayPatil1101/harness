@@ -878,7 +878,7 @@ function miniBuild(items, pre) {
   return { svg: `<svg class="pic" viewBox="0 0 ${MW} ${MH}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>${defs}</defs>${L.map((l) => l.join("")).join("")}</svg>`, solids, segs, groups, dots, texts };
 }
 // The card's inside: the part's own icon, name and kind, the picture, one sentence.
-// Hover card: why this part is needed, where the idea comes from, and what breaks without it.
+// Hover card: the part's icon and picture, then a short paragraph: why it is needed, where the idea comes from, and what breaks without it.
 const WHY = {
   "owner":"Only a person can decide what is worth building and say \"yes, this is right\" on a real phone. Anthropic and OpenAI both keep a human at the key decision points. Without one, the factory happily builds the wrong thing, fast.",
   "techlead":"Someone has to own the machine: approve big calls and free stuck work. OpenAI's harness write-up puts it simply: humans steer, agents do the work. Without one, a single stuck card or bad call quietly blocks everything.",
@@ -907,8 +907,8 @@ const WHY = {
   "github":"Holds the one true copy of the code and runs the tests on every batch before it can merge. Without it, there is no history to roll back to and no way to stop a bad change before it spreads.",
   "ledger":"The factory's notebook of every card, proof and verdict; only scripts write it. Anthropic's long-running harness keeps progress in files, not in chat memory. Without it, after a crash or a new session nobody knows what was done or proven."
 };
-function tipHTML(n, sc) {
-  return `<div class="hd"><span class="tt">${esc(n.label)}</span><span class="kd" style="color:${n.col}">${esc(sc.kind)}</span></div><p class="say">${esc(WHY[n.id] || sc.say)}</p>`;
+function tipHTML(n, sc, pre) {
+  return `<div class="hd"><svg viewBox="-28 -28 56 56" aria-hidden="true">${ICON[n.icon](n.col)}</svg><span class="tt">${esc(n.label)}</span><span class="kd" style="color:${n.col}">${esc(sc.kind)}</span></div>${miniBuild(sc.items, pre).svg}<p class="say">${esc(WHY[n.id] || sc.say)}</p>`;
 }
 const TIP_CSS = `.tip{width:424px;box-sizing:border-box;padding:12px 12px 10px;background:#fff;border:1px solid #E5E5EA;border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.12);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Helvetica Neue",Arial,sans-serif}
 .tip text{font-family:inherit}
