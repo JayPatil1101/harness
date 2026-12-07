@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "defaultMode": "acceptEdits",
+    "allow": [
+      "Workflow",
+      "Read",
+      "Write",
+      "Edit",
+      "Bash(node factory/fac.js:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(git branch)",
+      "Bash(git branch --list:*)",
+      "Bash(git branch --show-current)",
+      "Bash(git rev-parse:*)",
+      "Bash(git ls-files:*)",
+      "Bash(git cat-file:*)",
+      "Bash(git merge-base:*)",
+      "Bash(ls:*)",
+      "Bash(date:*)",
+      "Bash(pwd)",
+      "Bash(wc:*)",
+      "Bash(head:*)",
+      "Bash(tail:*)",
+      "Bash(cat:*)",
+      "Bash(grep:*)"
+    ],
+    "deny": [
+      "Bash(git push:*)",
+      "Bash(git merge:*)",
+      "Bash(git rebase:*)",
+      "Bash(git reset:*)",
+      "Bash(git checkout:*)",
+      "Bash(git switch:*)",
+      "Bash(git commit:*)",
+      "Bash(git add:*)",
+      "Bash(git worktree:*)",
+      "Bash(git update-ref:*)",
+      "Bash(git config:*)",
+      "Bash(git grep:*)",
+      "Bash(rm:*)",
+      "Bash(rmdir:*)",
+      "Bash(cp:*)",
+      "Bash(mv:*)",
+      "Bash(ln:*)",
+      "Bash(touch:*)",
+      "Bash(mkdir:*)",
+      "Bash(sed:*)",
+      "Bash(dd:*)",
+      "Bash(tee:*)",
+      "Bash(install:*)",
+      "Bash(truncate:*)",
+      "Bash(rsync:*)",
+      "Bash(tar:*)",
+      "Bash(unzip:*)",
+      "Bash(patch:*)",
+      "Bash(curl:*)",
+      "Bash(wget:*)",
+      "Bash(sudo:*)",
+      "Bash(env:*)",
+      "Bash(xargs:*)",
+      "Bash(npm publish:*)",
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Read(**/factory/state/canaries/**)",
+      "Read(**/factory/state/gold/**)",
+      "Read(**/factory/calibration/**)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Read|Write|Edit|NotebookEdit|Grep|Glob",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard.js\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

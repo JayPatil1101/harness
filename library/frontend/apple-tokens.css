@@ -1,0 +1,201 @@
+/* apple-tokens.css
+   Design tokens for a calm, Apple-style look. Original values, no Apple files.
+   Part 1: our own tokens (always on). Light by default, dark by system setting
+           (unless <html data-theme="light"> asks for light).
+   Part 2: mapping onto shadcn/ui variables (commented out; copy it into the app's
+           global CSS when the project uses React + Tailwind + shadcn).
+   Part 3: overrides for Pico CSS variables (on; load pico.css first, then this file).
+   Read APPLE-STYLE.md for the rules behind these numbers. */
+
+/* ---------- Part 1: our tokens ---------- */
+:root {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+
+  /* Type sizes: few on purpose */
+  --text-title: 2rem;      /* 32px, weight 600 */
+  --text-heading: 1.25rem; /* 20px, weight 600 */
+  --text-body: 1rem;       /* 16px, weight 400 */
+  --text-caption: 0.8125rem; /* 13px, weight 400 */
+  --weight-regular: 400;
+  --weight-strong: 600;
+  --leading-body: 1.5;
+  --tracking-title: -0.02em;
+
+  /* Spacing: 8px grid (plus 4 and 12) */
+  --space-1: 4px;  --space-2: 8px;  --space-3: 12px; --space-4: 16px;
+  --space-6: 24px; --space-8: 32px; --space-12: 48px; --space-16: 64px;
+
+  /* Shape */
+  --radius-control: 10px;
+  --radius-card: 16px;
+  --radius-pill: 999px;
+  --control-height: 44px;  /* touch target */
+  --column-width: 700px;   /* one centered reading/form column */
+
+  /* Motion: calm, no bounce */
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --duration-slow: 250ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Color: light */
+  --color-page: #f5f5f7;
+  --color-surface: #ffffff;
+  --color-text: #1d1d1f;
+  --color-text-secondary: #6e6e73;
+  --color-accent: #0071e3;
+  --color-accent-hover: #0077ed;
+  --color-on-accent: #ffffff;
+  --color-danger: #d70015;
+  --color-hairline: rgba(0, 0, 0, 0.08);
+  --color-fill: rgba(0, 0, 0, 0.04);   /* quiet hover/selected background */
+  --color-focus: rgba(0, 113, 227, 0.4);
+  --shadow-soft: 0 4px 24px rgba(0, 0, 0, 0.06);
+  --shadow-overlay: 0 12px 48px rgba(0, 0, 0, 0.12);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=light]) { /* data-theme="light" on <html> keeps the light colors */
+    --color-page: #000000;
+    --color-surface: #1c1c1e;
+    --color-text: #f5f5f7;
+    --color-text-secondary: #98989d;
+    --color-accent: #0a84ff;
+    --color-accent-hover: #409cff;
+    --color-on-accent: #ffffff;
+    --color-danger: #ff453a;
+    --color-hairline: rgba(255, 255, 255, 0.12);
+    --color-fill: rgba(255, 255, 255, 0.08);
+    --color-focus: rgba(10, 132, 255, 0.5);
+    --shadow-soft: 0 4px 24px rgba(0, 0, 0, 0.4);
+    --shadow-overlay: 0 12px 48px rgba(0, 0, 0, 0.6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --duration-fast: 0ms; --duration-base: 0ms; --duration-slow: 0ms; }
+}
+
+/* ---------- Part 2: shadcn/ui mapping (commented out) ----------
+   Copy into the app's global CSS, after the shadcn/Tailwind imports. Shadcn's own
+   @theme inline block already points --color-background etc. at these names.
+   The values are the same tokens as Part 1, written out so dark mode works
+   with shadcn's usual .dark class too.
+
+:root {
+  --radius: 0.625rem;                       // 10px, the control radius
+  --background: var(--color-page);
+  --foreground: var(--color-text);
+  --card: var(--color-surface);
+  --card-foreground: var(--color-text);
+  --popover: var(--color-surface);
+  --popover-foreground: var(--color-text);
+  --primary: var(--color-accent);
+  --primary-foreground: var(--color-on-accent);
+  --secondary: var(--color-fill);
+  --secondary-foreground: var(--color-text);
+  --muted: var(--color-fill);
+  --muted-foreground: var(--color-text-secondary);
+  --accent: var(--color-fill);              // shadcn "accent" = hover fill, not the blue
+  --accent-foreground: var(--color-text);
+  --destructive: var(--color-danger);
+  --border: var(--color-hairline);
+  --input: var(--color-hairline);
+  --ring: var(--color-focus);
+  --chart-1: var(--color-accent);
+  --chart-2: var(--color-text-secondary);
+  --chart-3: #34c759;
+  --chart-4: #ff9f0a;
+  --chart-5: var(--color-danger);
+  --sidebar: var(--color-surface);
+  --sidebar-foreground: var(--color-text);
+  --sidebar-primary: var(--color-accent);
+  --sidebar-primary-foreground: var(--color-on-accent);
+  --sidebar-accent: var(--color-fill);
+  --sidebar-accent-foreground: var(--color-text);
+  --sidebar-border: var(--color-hairline);
+  --sidebar-ring: var(--color-focus);
+}
+body { font-family: var(--font-sans); line-height: var(--leading-body); }
+*/
+
+/* ---------- Part 3: Pico CSS overrides ----------
+   Selectors match Pico's own, so these win. Load pico.css first. */
+:root:not([data-theme=dark]),
+[data-theme=light] {
+  --pico-font-family: var(--font-sans);
+  --pico-font-family-sans-serif: var(--font-sans);
+  --pico-font-size: 100%;
+  --pico-line-height: var(--leading-body);
+  --pico-font-weight: var(--weight-regular);
+  --pico-border-radius: var(--radius-control);
+  --pico-border-width: 1px;
+  --pico-outline-width: 3px;
+  --pico-spacing: var(--space-4);
+  --pico-form-element-spacing-vertical: 0.75rem;
+  --pico-form-element-spacing-horizontal: 1rem;
+  --pico-transition: var(--duration-base) var(--ease);
+  --pico-background-color: var(--color-page);
+  --pico-color: var(--color-text);
+  --pico-muted-color: var(--color-text-secondary);
+  --pico-muted-border-color: var(--color-hairline);
+  --pico-primary: var(--color-accent);
+  --pico-primary-background: var(--color-accent);
+  --pico-primary-border: var(--color-accent);
+  --pico-primary-hover: var(--color-accent-hover);
+  --pico-primary-hover-background: var(--color-accent-hover);
+  --pico-primary-hover-border: var(--color-accent-hover);
+  --pico-primary-focus: var(--color-focus);
+  --pico-primary-inverse: var(--color-on-accent);
+  --pico-form-element-background-color: var(--color-surface);
+  --pico-form-element-border-color: var(--color-hairline);
+  --pico-form-element-focus-color: var(--color-accent);
+  --pico-card-background-color: var(--color-surface);
+  --pico-card-border-color: var(--color-hairline);
+  --pico-card-box-shadow: var(--shadow-soft);
+  --pico-box-shadow: var(--shadow-soft);
+  --pico-h1-color: var(--color-text);
+  --pico-h2-color: var(--color-text);
+  --pico-h3-color: var(--color-text);
+}
+@media only screen and (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --pico-background-color: var(--color-page);
+    --pico-color: var(--color-text);
+    --pico-muted-color: var(--color-text-secondary);
+    --pico-muted-border-color: var(--color-hairline);
+    --pico-primary: var(--color-accent);
+    --pico-primary-background: var(--color-accent);
+    --pico-primary-border: var(--color-accent);
+    --pico-primary-hover: var(--color-accent-hover);
+    --pico-primary-hover-background: var(--color-accent-hover);
+    --pico-primary-hover-border: var(--color-accent-hover);
+    --pico-primary-focus: var(--color-focus);
+    --pico-primary-inverse: var(--color-on-accent);
+    --pico-form-element-background-color: var(--color-surface);
+    --pico-form-element-border-color: var(--color-hairline);
+    --pico-card-background-color: var(--color-surface);
+    --pico-card-border-color: var(--color-hairline);
+    --pico-card-box-shadow: var(--shadow-soft);
+    --pico-box-shadow: var(--shadow-soft);
+  }
+}
+[data-theme=dark] {
+  --pico-background-color: #000000;
+  --pico-color: #f5f5f7;
+  --pico-muted-color: #98989d;
+  --pico-muted-border-color: rgba(255, 255, 255, 0.12);
+  --pico-primary: #0a84ff;
+  --pico-primary-background: #0a84ff;
+  --pico-primary-border: #0a84ff;
+  --pico-primary-hover: #409cff;
+  --pico-primary-hover-background: #409cff;
+  --pico-primary-hover-border: #409cff;
+  --pico-primary-focus: rgba(10, 132, 255, 0.5);
+  --pico-primary-inverse: #ffffff;
+  --pico-form-element-background-color: #1c1c1e;
+  --pico-form-element-border-color: rgba(255, 255, 255, 0.12);
+  --pico-card-background-color: #1c1c1e;
+  --pico-card-border-color: rgba(255, 255, 255, 0.12);
+}

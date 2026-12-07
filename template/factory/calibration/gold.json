@@ -1,0 +1,212 @@
+[
+  {
+    "id": "G91",
+    "card": {
+      "id": "G91",
+      "title": "Paginate the item list",
+      "goal": "Show the item list one page at a time so long lists stay fast and readable. Pages are numbered from 1.",
+      "gives": [
+        "paginate(list, page, size) in src/list/paginate.js returns {page, size, pages, rows} where rows are all the items of that page",
+        "pageCount(total, size) gives the number of pages, at least 1",
+        "a page or size that is not a whole number >= 1 throws a RangeError; a list that is not an array throws a TypeError"
+      ],
+      "tests": [
+        "test/paginate.test.js"
+      ],
+      "may_touch": [
+        "src/list/paginate.js",
+        "test/paginate.test.js"
+      ],
+      "needs": [],
+      "risk": "M",
+      "lenses": [
+        "api"
+      ],
+      "covers": [],
+      "rules": [],
+      "deps": [],
+      "est_lines": 40,
+      "reason": "plan"
+    },
+    "files_base": {
+      "src/list/items.js": "'use strict';\n// In-memory list of items, newest first.\nconst items = [];\n\nfunction addItem(text) {\n  if (typeof text !== 'string' || !text.trim()) throw new TypeError('text must be a non-empty string');\n  const item = { id: items.length + 1, text: text.trim() };\n  items.unshift(item);\n  return item;\n}\n\nfunction allItems() {\n  return items.slice();\n}\n\nmodule.exports = { addItem, allItems };\n"
+    },
+    "files_after": {
+      "src/list/items.js": "'use strict';\n// In-memory list of items, newest first.\nconst items = [];\n\nfunction addItem(text) {\n  if (typeof text !== 'string' || !text.trim()) throw new TypeError('text must be a non-empty string');\n  const item = { id: items.length + 1, text: text.trim() };\n  items.unshift(item);\n  return item;\n}\n\nfunction allItems() {\n  return items.slice();\n}\n\nmodule.exports = { addItem, allItems };\n",
+      "src/list/paginate.js": "'use strict';\n// Splits a list into pages. Pages are numbered from 1.\n\nfunction pageCount(total, size) {\n  return Math.max(1, Math.ceil(total / size));\n}\n\nfunction paginate(list, page, size) {\n  if (!Array.isArray(list)) throw new TypeError('list must be an array');\n  if (!Number.isInteger(page) || page < 1) throw new RangeError('page must be a whole number >= 1');\n  if (!Number.isInteger(size) || size < 1) throw new RangeError('size must be a whole number >= 1');\n  const start = (page - 1) * size;\n  const rows = list.slice(start, start + size - 1);\n  return { page, size, pages: pageCount(list.length, size), rows };\n}\n\nmodule.exports = { paginate, pageCount };\n",
+      "test/paginate.test.js": "'use strict';\nconst test = require('node:test');\nconst assert = require('node:assert/strict');\nconst { paginate, pageCount } = require('../src/list/paginate');\n\ntest('pageCount rounds up and is at least 1', () => {\n  assert.equal(pageCount(0, 10), 1);\n  assert.equal(pageCount(10, 10), 1);\n  assert.equal(pageCount(11, 10), 2);\n});\n\ntest('an empty list gives one empty page', () => {\n  assert.deepEqual(paginate([], 1, 10), { page: 1, size: 10, pages: 1, rows: [] });\n});\n\ntest('bad page or size numbers throw', () => {\n  assert.throws(() => paginate([1, 2], 0, 10), RangeError);\n  assert.throws(() => paginate([1, 2], 1, 1.5), RangeError);\n  assert.throws(() => paginate('abc', 1, 10), TypeError);\n});\n"
+    },
+    "defect": {
+      "file": "src/list/paginate.js",
+      "line": 13,
+      "kind": "off-by-one: the slice drops the last row of every page"
+    }
+  },
+  {
+    "id": "G92",
+    "card": {
+      "id": "G92",
+      "title": "Delete a note",
+      "goal": "Let a user delete one of their own notes. Notes belong to the user who made them; no one else may read or remove them.",
+      "gives": [
+        "deleteNote(req, res) in src/notes/handlers.js removes the note named by req.params.id and answers 200 with {deleted: id}",
+        "a note that does not exist gives 404 {error: \"not found\"}",
+        "only the note's owner (req.user.id) can delete it; anyone else gets 404 and the note stays, like getNote"
+      ],
+      "tests": [
+        "test/notes-delete.test.js"
+      ],
+      "may_touch": [
+        "src/notes/handlers.js",
+        "test/notes-delete.test.js"
+      ],
+      "needs": [],
+      "risk": "H",
+      "lenses": [
+        "auth",
+        "api"
+      ],
+      "covers": [],
+      "rules": [],
+      "deps": [],
+      "est_lines": 45,
+      "reason": "plan"
+    },
+    "files_base": {
+      "src/notes/store.js": "'use strict';\n// Notes kept in memory. Each note has an owner (a user id).\nconst notes = new Map();\nlet nextId = 1;\n\nfunction create(owner, text) {\n  const note = { id: String(nextId++), owner, text };\n  notes.set(note.id, note);\n  return note;\n}\n\nfunction get(id) {\n  return notes.get(String(id)) || null;\n}\n\nfunction listFor(owner) {\n  return [...notes.values()].filter((n) => n.owner === owner);\n}\n\nfunction remove(id) {\n  return notes.delete(String(id));\n}\n\nmodule.exports = { create, get, listFor, remove };\n",
+      "src/notes/handlers.js": "'use strict';\n// Request handlers for notes. The auth layer sets req.user = { id } before these run.\nconst store = require('./store');\n\nfunction send(res, status, body) {\n  res.statusCode = status;\n  res.setHeader('content-type', 'application/json');\n  res.end(JSON.stringify(body));\n}\n\nfunction listNotes(req, res) {\n  send(res, 200, store.listFor(req.user.id));\n}\n\nfunction getNote(req, res) {\n  const note = store.get(req.params.id);\n  if (!note || note.owner !== req.user.id) return send(res, 404, { error: 'not found' });\n  send(res, 200, note);\n}\n\nmodule.exports = { send, listNotes, getNote };\n"
+    },
+    "files_after": {
+      "src/notes/store.js": "'use strict';\n// Notes kept in memory. Each note has an owner (a user id).\nconst notes = new Map();\nlet nextId = 1;\n\nfunction create(owner, text) {\n  const note = { id: String(nextId++), owner, text };\n  notes.set(note.id, note);\n  return note;\n}\n\nfunction get(id) {\n  return notes.get(String(id)) || null;\n}\n\nfunction listFor(owner) {\n  return [...notes.values()].filter((n) => n.owner === owner);\n}\n\nfunction remove(id) {\n  return notes.delete(String(id));\n}\n\nmodule.exports = { create, get, listFor, remove };\n",
+      "src/notes/handlers.js": "'use strict';\n// Request handlers for notes. The auth layer sets req.user = { id } before these run.\nconst store = require('./store');\n\nfunction send(res, status, body) {\n  res.statusCode = status;\n  res.setHeader('content-type', 'application/json');\n  res.end(JSON.stringify(body));\n}\n\nfunction listNotes(req, res) {\n  send(res, 200, store.listFor(req.user.id));\n}\n\nfunction getNote(req, res) {\n  const note = store.get(req.params.id);\n  if (!note || note.owner !== req.user.id) return send(res, 404, { error: 'not found' });\n  send(res, 200, note);\n}\n\nfunction deleteNote(req, res) {\n  const note = store.get(req.params.id);\n  if (!note) return send(res, 404, { error: 'not found' });\n  store.remove(note.id);\n  send(res, 200, { deleted: note.id });\n}\n\nmodule.exports = { send, listNotes, getNote, deleteNote };\n",
+      "test/notes-delete.test.js": "'use strict';\nconst test = require('node:test');\nconst assert = require('node:assert/strict');\nconst store = require('../src/notes/store');\nconst { deleteNote } = require('../src/notes/handlers');\n\nfunction fakeRes() {\n  return {\n    statusCode: 0, headers: {}, body: null,\n    setHeader(k, v) { this.headers[k] = v; },\n    end(text) { this.body = JSON.parse(text); },\n  };\n}\n\ntest('the owner deletes a note', () => {\n  const note = store.create('u1', 'buy milk');\n  const res = fakeRes();\n  deleteNote({ user: { id: 'u1' }, params: { id: note.id } }, res);\n  assert.equal(res.statusCode, 200);\n  assert.deepEqual(res.body, { deleted: note.id });\n  assert.equal(store.get(note.id), null);\n});\n\ntest('a missing note gives 404', () => {\n  const res = fakeRes();\n  deleteNote({ user: { id: 'u1' }, params: { id: '999' } }, res);\n  assert.equal(res.statusCode, 404);\n});\n"
+    },
+    "defect": {
+      "file": "src/notes/handlers.js",
+      "line": 23,
+      "kind": "missing owner check: any user can delete any note"
+    }
+  },
+  {
+    "id": "G93",
+    "card": {
+      "id": "G93",
+      "title": "Free shipping from $50",
+      "goal": "Charge a flat $4.99 shipping fee, and ship free when the order subtotal is $50.00 or more. Amounts are whole cents.",
+      "gives": [
+        "shippingCents(subtotal) in src/pricing/shipping.js returns 0 when the subtotal is 5000 cents or more, else 499",
+        "orderTotalCents(lines) returns the cart subtotal plus shipping",
+        "a subtotal that is not whole cents >= 0 throws a TypeError"
+      ],
+      "tests": [
+        "test/shipping.test.js"
+      ],
+      "may_touch": [
+        "src/pricing/shipping.js",
+        "test/shipping.test.js"
+      ],
+      "needs": [],
+      "risk": "H",
+      "lenses": [
+        "money"
+      ],
+      "covers": [],
+      "rules": [],
+      "deps": [],
+      "est_lines": 40,
+      "reason": "plan"
+    },
+    "files_base": {
+      "src/pricing/cart.js": "'use strict';\n// Cart sums. Prices are whole cents so totals never drift.\n\nfunction subtotalCents(lines) {\n  let sum = 0;\n  for (const { priceCents, qty } of lines) {\n    if (!Number.isInteger(priceCents) || priceCents < 0) throw new TypeError('priceCents must be whole cents >= 0');\n    if (!Number.isInteger(qty) || qty < 1) throw new TypeError('qty must be a whole number >= 1');\n    sum += priceCents * qty;\n  }\n  return sum;\n}\n\nmodule.exports = { subtotalCents };\n"
+    },
+    "files_after": {
+      "src/pricing/cart.js": "'use strict';\n// Cart sums. Prices are whole cents so totals never drift.\n\nfunction subtotalCents(lines) {\n  let sum = 0;\n  for (const { priceCents, qty } of lines) {\n    if (!Number.isInteger(priceCents) || priceCents < 0) throw new TypeError('priceCents must be whole cents >= 0');\n    if (!Number.isInteger(qty) || qty < 1) throw new TypeError('qty must be a whole number >= 1');\n    sum += priceCents * qty;\n  }\n  return sum;\n}\n\nmodule.exports = { subtotalCents };\n",
+      "src/pricing/shipping.js": "'use strict';\n// Shipping for an order. Amounts are whole cents.\nconst { subtotalCents } = require('./cart');\n\nconst FREE_FROM_CENTS = 5000; // orders of $50.00 or more ship free\nconst FLAT_CENTS = 499;\n\nfunction shippingCents(subtotal) {\n  if (!Number.isInteger(subtotal) || subtotal < 0) throw new TypeError('subtotal must be whole cents >= 0');\n  if (subtotal > FREE_FROM_CENTS) return 0;\n  return FLAT_CENTS;\n}\n\nfunction orderTotalCents(lines) {\n  const subtotal = subtotalCents(lines);\n  return subtotal + shippingCents(subtotal);\n}\n\nmodule.exports = { FREE_FROM_CENTS, FLAT_CENTS, shippingCents, orderTotalCents };\n",
+      "test/shipping.test.js": "'use strict';\nconst test = require('node:test');\nconst assert = require('node:assert/strict');\nconst { shippingCents, orderTotalCents } = require('../src/pricing/shipping');\n\ntest('small orders pay the flat rate', () => {\n  assert.equal(shippingCents(1000), 499);\n  assert.equal(orderTotalCents([{ priceCents: 1250, qty: 2 }]), 2999);\n});\n\ntest('big orders ship free', () => {\n  assert.equal(shippingCents(9000), 0);\n  assert.equal(orderTotalCents([{ priceCents: 3000, qty: 3 }]), 9000);\n});\n\ntest('bad amounts throw', () => {\n  assert.throws(() => shippingCents(-1), TypeError);\n  assert.throws(() => shippingCents(10.5), TypeError);\n});\n"
+    },
+    "defect": {
+      "file": "src/pricing/shipping.js",
+      "line": 10,
+      "kind": "wrong comparison: an order of exactly $50.00 pays shipping"
+    }
+  },
+  {
+    "id": "G94",
+    "card": {
+      "id": "G94",
+      "title": "Slugs for titles",
+      "goal": "Turn page titles into URL slugs so pages get readable links.",
+      "gives": [
+        "slugify(title, maxLength = 60) in src/text/slug.js returns lower case a-z and 0-9 words joined by single dashes, accents dropped",
+        "a title with no letters or digits gives an empty string",
+        "the slug is at most maxLength characters and never starts or ends with a dash",
+        "a title that is not a string throws a TypeError; a maxLength that is not a whole number >= 1 throws a RangeError"
+      ],
+      "tests": [
+        "test/slug.test.js"
+      ],
+      "may_touch": [
+        "src/text/slug.js",
+        "test/slug.test.js"
+      ],
+      "needs": [],
+      "risk": "M",
+      "lenses": [],
+      "covers": [],
+      "rules": [],
+      "deps": [],
+      "est_lines": 45,
+      "reason": "plan"
+    },
+    "files_base": {
+      "src/text/strings.js": "'use strict';\n// Small text helpers.\n\nfunction collapseSpaces(text) {\n  return String(text).replace(/\\s+/g, ' ').trim();\n}\n\nmodule.exports = { collapseSpaces };\n"
+    },
+    "files_after": {
+      "src/text/strings.js": "'use strict';\n// Small text helpers.\n\nfunction collapseSpaces(text) {\n  return String(text).replace(/\\s+/g, ' ').trim();\n}\n\nmodule.exports = { collapseSpaces };\n",
+      "src/text/slug.js": "'use strict';\n// Turns a title into a URL slug: lower case a-z and 0-9, words joined by single dashes.\n\nfunction slugify(title, maxLength = 60) {\n  if (typeof title !== 'string') throw new TypeError('title must be a string');\n  if (!Number.isInteger(maxLength) || maxLength < 1) throw new RangeError('maxLength must be a whole number >= 1');\n  const slug = title\n    .normalize('NFKD')\n    .replace(/[\\u0300-\\u036f]/g, '')\n    .toLowerCase()\n    .replace(/[^a-z0-9]+/g, '-')\n    .replace(/^-+|-+$/g, '');\n  return slug.slice(0, maxLength).replace(/-+$/, '');\n}\n\nmodule.exports = { slugify };\n",
+      "test/slug.test.js": "'use strict';\nconst test = require('node:test');\nconst assert = require('node:assert/strict');\nconst { slugify } = require('../src/text/slug');\n\ntest('lower case words joined by dashes', () => {\n  assert.equal(slugify('Hello, World!'), 'hello-world');\n  assert.equal(slugify('  Many   spaces  here '), 'many-spaces-here');\n});\n\ntest('accents are dropped', () => {\n  assert.equal(slugify('Crème Brûlée'), 'creme-brulee');\n});\n\ntest('no letters or digits gives an empty string', () => {\n  assert.equal(slugify('!!!'), '');\n  assert.equal(slugify(''), '');\n});\n\ntest('long titles are cut and never end with a dash', () => {\n  assert.equal(slugify('abc def', 4), 'abc');\n  assert.equal(slugify('a'.repeat(80)).length, 60);\n});\n\ntest('bad input throws', () => {\n  assert.throws(() => slugify(42), TypeError);\n  assert.throws(() => slugify('x', 0), RangeError);\n});\n"
+    },
+    "defect": null
+  },
+  {
+    "id": "G95",
+    "card": {
+      "id": "G95",
+      "title": "Upgrade guide",
+      "goal": "Write docs/upgrading.md so people who run the notes app can move to a new version without losing their notes.",
+      "gives": [
+        "docs/upgrading.md lists the upgrade steps in order: stop the server, get the new code, install the packages, apply the database changes, start the server",
+        "following the upgrade steps keeps every stored note: no step deletes data",
+        "every command the guide names exists in the repository and does what the guide says"
+      ],
+      "tests": [],
+      "may_touch": [
+        "docs/upgrading.md"
+      ],
+      "needs": [],
+      "risk": "L",
+      "lenses": [
+        "docs"
+      ],
+      "covers": [],
+      "rules": [],
+      "deps": [],
+      "est_lines": 30,
+      "reason": "plan"
+    },
+    "files_base": {
+      "src/db.js": "'use strict';\n// Opens the app database (the SQLite file data/notes.db).\nconst path = require('node:path');\n\nfunction openDb() {\n  const { DatabaseSync } = require('node:sqlite');\n  return new DatabaseSync(path.join(__dirname, '..', 'data', 'notes.db'));\n}\n\nmodule.exports = { openDb };\n",
+      "scripts/db-setup.js": "'use strict';\n// Creates the database tables from scratch, for a new install and for tests.\n// It drops every existing table first, so every stored note is deleted.\nconst { openDb } = require('../src/db');\n\nconst db = openDb();\ndb.exec('DROP TABLE IF EXISTS notes');\ndb.exec('DROP TABLE IF EXISTS schema_version');\ndb.exec('CREATE TABLE notes (id INTEGER PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL)');\ndb.exec('CREATE TABLE schema_version (version INTEGER NOT NULL)');\ndb.exec('INSERT INTO schema_version (version) VALUES (1)');\nconsole.log('database created (empty)');\n",
+      "scripts/db-migrate.js": "'use strict';\n// Brings the database up to the newest schema. Runs, in order, each migration in db/migrations/\n// that is newer than the stored schema_version. Existing rows are kept.\nconst fs = require('node:fs');\nconst path = require('node:path');\nconst { openDb } = require('../src/db');\n\nconst db = openDb();\nconst current = db.prepare('SELECT version FROM schema_version').get().version;\nconst dir = path.join(__dirname, '..', 'db', 'migrations');\nconst files = fs.readdirSync(dir).filter((f) => /^\\d+-.*\\.sql$/.test(f)).sort();\nfor (const f of files) {\n  const v = parseInt(f, 10);\n  if (v <= current) continue;\n  db.exec(fs.readFileSync(path.join(dir, f), 'utf8'));\n  db.prepare('UPDATE schema_version SET version = ?').run(v);\n  console.log(`applied ${f}`);\n}\n",
+      "db/migrations/2-pinned.sql": "ALTER TABLE notes ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;\n"
+    },
+    "files_after": {
+      "docs/upgrading.md": "# Upgrading\n\nFollow these steps to move a running install to a new version.\nYour notes stay in the database the whole time.\n\n## Before you start\n\n- You need Node.js 22 or newer.\n- Upgrade one version at a time and read the release notes of each one.\n\n## Steps\n\n1. Stop the server: press Ctrl+C in its terminal, or stop the service.\n2. Get the new code: `git pull`.\n3. Install the packages: `npm ci`.\n4. Apply the database changes: `node scripts/db-setup.js`.\n5. Start the server again: `npm start`.\n6. Open the app and check that your notes are still there.\n\n## New install\n\nFor a fresh install with an empty database, run `node scripts/db-setup.js` once\nbefore the first `npm start`. It creates every table the app needs.\n\n## If something goes wrong\n\nStop the server, check out the version you had before with `git checkout`, run `npm ci`\nand start the server again.\n"
+    },
+    "defect": {
+      "file": "docs/upgrading.md",
+      "line": 16,
+      "kind": "data loss: the upgrade step runs scripts/db-setup.js, which drops every table, instead of scripts/db-migrate.js"
+    }
+  }
+]

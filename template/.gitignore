@@ -1,0 +1,23 @@
+# Factory state and temp work: written by factory/fac.js and the Workflow tool, never committed.
+factory/state/
+.factory/
+.claude/worktrees/
+.factory-setup
+.factory-check
+factory/test/.tmp/
+
+# Claude Code's personal settings (written when someone picks "always allow"); they would leave main dirty.
+.claude/settings.local.json
+
+# Installed packages and build leftovers.
+node_modules/
+.venv/
+__pycache__/
+
+# Secrets never go in git. Keep a safe sample in .env.example.
+.env
+.env.*
+!.env.example
+
+# macOS.
+.DS_Store

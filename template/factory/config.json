@@ -1,0 +1,120 @@
+{
+  "kit_version": "1.0.0",
+  "project": {
+    "name": "",
+    "stack": "",
+    "start": "",
+    "how_to_run": ""
+  },
+  "commands": {
+    "setup": "",
+    "test_files": "",
+    "full": "",
+    "lint": "",
+    "typecheck": "",
+    "add_dep": ""
+  },
+  "test_globs": [
+    "**/*.test.*",
+    "**/*.spec.*",
+    "**/*_test.*",
+    "**/test_*.py",
+    "tests/**",
+    "test/**"
+  ],
+  "protected": [
+    "SPEC.md",
+    "spec/**",
+    "factory/**",
+    ".claude/**",
+    ".git/**",
+    ".github/**",
+    "library/**",
+    "codebase/**"
+  ],
+  "tiers": {
+    "H_paths": [],
+    "L_paths": [
+      "**/*.md",
+      "docs/**"
+    ]
+  },
+  "lenses": [
+    "security",
+    "data",
+    "money",
+    "auth",
+    "external",
+    "concurrency",
+    "api",
+    "ui",
+    "deps",
+    "docs"
+  ],
+  "waves": {
+    "max_cards": 6
+  },
+  "trains": {
+    "max_cards": 6,
+    "max_cards_if_H": 3
+  },
+  "rounds": {
+    "max_fix": 2
+  },
+  "limits": {
+    "card_est_lines": 300,
+    "card_added_warn": 600,
+    "card_added_fail": 1500,
+    "command_timeout_s": 170,
+    "gate_wait_s": 150,
+    "full_timeout_s": 480
+  },
+  "models": {
+    "planner": "opus",
+    "critic": "opus",
+    "builder": {
+      "L": "sonnet",
+      "M": "sonnet",
+      "H": "opus"
+    },
+    "builder_fix": "opus",
+    "reviewer": {
+      "L": "sonnet",
+      "M": "opus",
+      "H": "opus"
+    },
+    "security": "opus",
+    "attacker": "opus",
+    "refuter": "opus",
+    "compounder": "sonnet",
+    "runner": "haiku"
+  },
+  "verify": {
+    "canary_every": 10,
+    "recheck_every": 20,
+    "sandbox": "auto"
+  },
+  "budget": {
+    "max_cards": 60,
+    "max_hours": 8,
+    "stop_at_pct": 97,
+    "kill_check_after": 10,
+    "kill_ratio": 2.5,
+    "week_usd": 2500,
+    "usd_per_card": {
+      "L": 5,
+      "M": 10,
+      "H": 24
+    },
+    "min_per_card": {
+      "L": 6,
+      "M": 10,
+      "H": 18
+    }
+  },
+  "git": {
+    "main": "main",
+    "push": false,
+    "remote": "origin"
+  }
+}
