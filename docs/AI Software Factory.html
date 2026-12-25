@@ -5,999 +5,858 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AI Software Factory</title>
 <style>
-  html,body{margin:0;height:100%;background:#F5F5F7;overflow:hidden}
-  #svg{display:block;width:100vw;height:100vh;cursor:grab;user-select:none;-webkit-user-select:none}
-  #svg.drag{cursor:grabbing}
-  text{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Helvetica Neue",Arial,sans-serif}
-  .edge,.node{transition:opacity .12s}
-  .dim .edge,.dim .node{opacity:.13}
-  .dim .edge.hi,.dim .node.hi{opacity:1}
+  :root{--font:system-ui,-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+    --page:#f5f5f7;--surface:#fff;--text:#1d1d1f;--text-2:#6e6e73;--text-3:#8e8e93;--hair:rgba(0,0,0,.12);--line:rgba(0,0,0,.09);--fill:#f4f4f6;--fill-2:#e4e4e9;--under:rgba(0,0,0,.045);--dots:rgba(0,0,0,.075);
+    --plan:#5856d6;--build:#007aff;--check:#d97a00;--review:#af52de;--merge:#28a745;--learn:#1a93ac;--code:#6e6e73;--ink:#1d1d1f;--back:#ff3b30;--gold:#c98a00;--blue:#007aff;--blue-ink:#0060c7;--blue-soft:#e6f1ff;--green:#28a745;--green-ink:#1b7f37;--red:#ff3b30;--red-ink:#d70015;--red-soft:#ffeceb;--orange:#ff9500;--orange-ink:#a35c00;--yellow:#ffcc00;
+    --float:0 0 0 .5px rgba(0,0,0,.09),0 1px 2px rgba(0,0,0,.05),0 8px 24px rgba(0,0,0,.08)}
+  :root[data-theme=dark]{color-scheme:dark;
+    --page:#161618;--surface:#232326;--text:#f5f5f7;--text-2:#a1a1a8;--text-3:#8e8e93;--hair:rgba(255,255,255,.15);--line:rgba(255,255,255,.11);--fill:#2e2e32;--fill-2:#45454a;--under:rgba(0,0,0,.25);--dots:rgba(255,255,255,.07);
+    --plan:#7d7aff;--build:#2b8cff;--check:#d17c12;--review:#bf6bf0;--merge:#2fa84f;--learn:#22a5bf;--code:#a1a1a8;--ink:#f5f5f7;--back:#ff4f45;--gold:#e0a82e;--blue:#1a80fa;--blue-ink:#7ab8ff;--blue-soft:#1c314b;--green:#2fa84f;--green-ink:#5fd67d;--red:#ff4f45;--red-ink:#ff8a81;--red-soft:#4a2523;--orange:#ff9f0a;--orange-ink:#ffb84d;--yellow:#ffd60a;
+    --float:0 0 0 .5px rgba(255,255,255,.13),0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.4)}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--page);color:var(--text);font-family:var(--font)}
+  button{font:inherit;color:inherit}
+  :focus{outline:none}
+  /* the drawing is as big as its zoom; the page scrolls over it, the bar keeps its own room */
+  #stage{position:fixed;inset:0;overflow:auto;scrollbar-width:none;touch-action:pan-x pan-y;cursor:grab;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+  #stage::-webkit-scrollbar{display:none}
+  #stage.drag{cursor:grabbing}
+  #room{box-sizing:border-box;display:grid;place-content:center;width:max-content;min-width:100%;min-height:100%;padding:0 0 76px;background-image:radial-gradient(var(--dots) 1px,transparent 1.2px);background-size:24px 24px}
+  #svg{display:block;overflow:visible}
+  #svg text,.pic text{font-family:var(--font);letter-spacing:-.005em}
+  .part{cursor:pointer}
+  .edge,.part{transition:opacity .14s}
+  .dim .edge,.dim .part{opacity:.16}
+  .dim .edge.hi,.dim .part.hi{opacity:1}
+  .ring{fill:none;stroke:var(--blue);stroke-width:3;opacity:0}
+  .part:focus-visible .ring{opacity:1}
+  .ico{transform-box:fill-box;transform-origin:center;transition:transform .14s}
+  .part.on .ico{transform:scale(1.14)}
+  /* one part, close up */
+  #panel{position:fixed;z-index:5;box-sizing:border-box;width:432px;padding:14px 16px 14px;background:var(--surface);border-radius:20px;box-shadow:var(--float);opacity:0;visibility:hidden;transition:opacity .14s,visibility .14s}
+  #panel.show{opacity:1;visibility:visible}
+  #panel:not(.pinned){pointer-events:none}
+  #panel header{display:flex;align-items:center;gap:10px;height:32px;margin-bottom:8px}
+  #panel header .sym{flex:none;width:28px;height:28px}
+  #panel h2{margin:0;font-size:17px;font-weight:600;letter-spacing:-.015em}
+  #panel .kind{margin-left:auto;padding:4px 10px;border-radius:12px;background:var(--fill);color:var(--text-2);font-size:12px;font-weight:600;white-space:nowrap}
+  #panel .shut{display:none;flex:none;place-items:center;width:32px;height:32px;margin-right:-4px;padding:0;border:0;border-radius:16px;background:var(--fill);cursor:pointer}
+  #panel.pinned .shut{display:grid}
+  #panel .pic{display:block;width:100%;height:auto}
+  #panel p{margin:6px 0 0;font-size:14px;line-height:1.4}
+  #panel p.idea{margin-top:3px;color:var(--text-2);font-size:12.5px}
+  /* its own small bar, only when this file is opened by itself */
+  #bar{position:fixed;left:50%;bottom:16px;z-index:6;display:flex;align-items:center;gap:2px;height:52px;box-sizing:border-box;padding:5px;transform:translateX(-50%);background:var(--surface);border-radius:26px;box-shadow:var(--float)}
+  #bar[hidden]{display:none}
+  #bar button{display:grid;place-items:center;width:42px;height:42px;padding:0;border:0;border-radius:21px;background:none;cursor:pointer;font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums}
+  #bar button:hover{background:var(--fill)}
+  #bar #size{width:58px}
+  #bar i{width:1px;height:22px;margin:0 7px;background:var(--line)}
+  @media (max-width:620px){
+    #panel{left:12px!important;right:12px;top:auto!important;bottom:76px!important;width:auto;padding:12px 14px}
+    #bar{bottom:12px}
+  }
+  @media (prefers-reduced-motion:reduce){.edge,.part,.ico,#panel{transition:none}}
 </style>
 </head>
 <body>
-<svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg>
-<div id="tip" class="tip" aria-hidden="true"></div>
-<script id="model">
-const W = 2760, H = 1110, R = 34;
-const C = { plan: "#5856D6", build: "#007AFF", check: "#E08600", review: "#AF52DE", merge: "#28A745", learn: "#1E9FB8",
-  back: "#FF3B30", ink: "#1D1D1F", ink2: "#636366", gold: "#D99A00", code: "#8E8E93", line: "#C7C7CC" };
-// id, x, y, icon, colour, label, tag, harness badges, text placement (br = below right, r = right)
-const N = [
-  ["owner", 220, 140, "person", C.ink, "Owner", "idea · decisions · device tests", [], "r"],
-  ["techlead", 1220, 140, "person", C.ink2, "Tech lead", "keeps the host on · ratifies · unblocks", [], "r"],
-  ["spec", 120, 500, "doc", C.plan, "Spec + rules", "idea · done-means · rules", [], "br"],
-  ["planner", 320, 500, "robot", C.plan, "Planner", "epics → small cards", ["role prompt"], "br"],
-  ["critic", 420, 330, "robot", C.plan, "Plan critic", "coverage · order · loops", [], "r"],
-  ["cards", 520, 500, "cards", C.plan, "Task cards", "scope · test · risk tier", [], "br"],
-  ["queue", 720, 500, "queue", C.code, "Card queue", "ready once deps merge", [], "br"],
-  ["governor", 920, 330, "gauge", C.code, "Usage governor", "slows at 80% · stops at 97%", [], "r"],
-  ["wave", 920, 500, "gear", C.code, "Wave maker", "no two touch one file", [], "br"],
-  ["lead", 1120, 500, "robot", C.build, "Lead", "runs waves, never codes", ["lock + heartbeat"], "br"],
-  ["builders", 1320, 500, "robots", C.build, "Builders", "one card each · own copy", ["scope lock", "finish check"], "br"],
-  ["attacker", 1520, 330, "bug", C.check, "Attacker", "tries to break it", [], "r"],
-  ["gate", 1520, 500, "clip", C.code, "Gate", "re-runs every claim", ["saves evidence"], "br"],
-  ["security", 1720, 330, "shield", C.review, "Security + refuter", "risky cards only", [], "r"],
-  ["reviewer", 1720, 500, "eye", C.review, "Blind reviewer", "reads code, not chat", ["hedge filter"], "br"],
-  ["decide", 1920, 500, "scale", C.code, "decide()", "code gives the verdict", ["pass · fix · stuck"], "br"],
-  ["ci", 2120, 330, "cloud", C.code, "Full test suite", "on CI, per batch", [], "r"],
-  ["train", 2120, 500, "train", C.code, "Train runner", "no AI · batches of 6", ["bisect · revert red"], "br"],
-  ["main", 2320, 500, "branch", C.merge, "Main", "always green", [], "br"],
-  ["report", 2520, 330, "chart", C.learn, "Daily report", "numbers from scripts", [], "r"],
-  ["learn", 2520, 500, "loop", C.learn, "Verify + learn", "canaries, gold set, audits", ["re-check every 50"], "br"],
-  ["lessons", 2520, 670, "book", C.learn, "Lessons", "become rules + checks", [], "br"],
-  ["host", 420, 1030, "laptop", C.ink2, "Host machine", "always on · shifts · test DB", ["platform test first"], "r"],
-  ["model", 1020, 1030, "chip", C.ink2, "Model API", "the agents' brains · weekly limit", ["kill check on cost"], "r"],
-  ["github", 1620, 1030, "branch", C.ink2, "GitHub", "repo · CI runs", [], "r"],
-  ["ledger", 2220, 1030, "db", C.ink2, "Ledger", "state · evidence · verdicts", ["scripts write it"], "r"],
-].map(([id, x, y, icon, col, label, tag, badges, place]) => ({ id, x, y, icon, col, label, tag, badges, place }));
-const byId = Object.fromEntries(N.map((n) => [n.id, n]));
-// n, from, to, colour key, label, number position [x, y, side], explicit points (else centre to centre); number position null = a branch of the arrow with the same number
-const E = [
-  [1, "owner", "spec", "plan", "writes the idea", [170, 320, "r"]],
-  [2, "spec", "planner", "plan", "reads", [220, 500, "a"]],
-  [3, "planner", "cards", "plan", "writes cards", [420, 500, "a"]],
-  [4, "cards", "critic", "plan", "checks", [470, 415, "r"]],
-  [5, "critic", "planner", "plan", "fix list", [370, 415, "l"]],
-  [6, "cards", "queue", "plan", "queued", [620, 500, "a"]],
-  [7, "queue", "wave", "plan", "ready ones", [820, 500, "a"]],
-  [8, "governor", "wave", "plan", "usage OK?", [920, 415, "r"]],
-  [9, "wave", "lead", "build", "wave plan", [1020, 500, "a"]],
-  [10, "lead", "builders", "build", "one card each", [1220, 500, "a"]],
-  [11, "builders", "gate", "build", "pushes work", [1420, 500, "a"]],
-  [12, "attacker", "gate", "check", "attack tests", [1520, 415, "r"]],
-  [13, "gate", "reviewer", "check", "evidence", [1620, 500, "a"]],
-  [14, "reviewer", "decide", "review", "verdict", [1820, 500, "a"]],
-  [15, "security", "decide", "review", "verdict", [1820, 415, "l"]],
-  [16, "decide", "train", "merge", "pass", [2020, 500, "a"]],
-  [17, "decide", "builders", "back", "fix it · 2 tries max", [1616, 790, "a"], [[1912, 534], [1912, 790], [1320, 790], [1320, 534]]],
-  [18, "decide", "planner", "back", "stuck → re-card", [1129, 840, "a"], [[1928, 534], [1928, 840], [330, 840], [330, 534]]],
-  [19, "train", "ci", "merge", "run batch", [2110, 415, "l"], [[2110, 466], [2110, 364]]],
-  [20, "ci", "train", "merge", "green / red", [2130, 415, "r"], [[2130, 364], [2130, 466]]],
-  [21, "train", "main", "merge", "merge", [2220, 500, "a"]],
-  [22, "main", "learn", "learn", "after merge", [2420, 500, "a"]],
-  [23, "learn", "report", "learn", "numbers", [2520, 415, "r"]],
-  [24, "report", "techlead", "back", "", null, [[2520, 296], [2520, 228], [1220, 228], [1220, 174]]],
-  [24, "report", "owner", "back", "daily report + what needs you", [1376, 228, "a"], [[2520, 296], [2520, 228], [232, 228], [232, 174]]],
-  [25, "learn", "lessons", "learn", "what failed", [2520, 615, "r"]],
-  [26, "lessons", "spec", "back", "lessons become rules + checks", [1320, 890, "a"], [[2520, 704], [2520, 890], [120, 890], [120, 534]]],
-].map(([n, from, to, key, label, lab, pts]) => ({ n, from, to, key, label, lab, pts }));
-function edgePts(e) {
-  if (e.pts) return e.pts;
-  const a = byId[e.from], b = byId[e.to], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), ux = dx / d, uy = dy / d;
-  return [[a.x + ux * R, a.y + uy * R], [b.x - ux * R, b.y - uy * R]];
-}
-// every piece of text: x, y (baseline), anchor, size, weight, text, colour
-function texts() {
-  const T = [];
-  T.push({ x: 40, y: 54, a: "start", s: 30, w: 700, t: "AI software factory", c: C.ink });
-  T.push({ x: 40, y: 82, a: "start", s: 14, w: 400, t: "How any prototype gets built · follow the numbers · gold dots = the harness around each agent", c: C.ink2 });
-  T.push({ x: 40, y: 982, a: "start", s: 13, w: 700, t: "RUNS ON", c: C.ink2 });
-  for (const n of N) {
-    const br = n.place === "br", x = n.x + (br ? 30 : 32);
-    T.push({ x, y: n.y + (br ? 46 : -3), a: "start", s: 13, w: 600, t: n.label, c: C.ink, node: n.id });
-    T.push({ x, y: n.y + (br ? 61 : 13), a: "start", s: 11, w: 400, t: n.tag, c: C.ink2, node: n.id });
-    n.badges.forEach((b, i) => T.push({ x: x + 12, y: n.y + (br ? 77 + 15 * i : 29), a: "start", s: 11, w: 500, t: b, c: "#8A6200", node: n.id, badge: true }));
-  }
-  for (const e of E) {
-    if (!e.lab) continue;
-    const [x, y, side] = e.lab;
-    if (side === "a") T.push({ x, y: y - 14, a: "middle", s: 11, w: 500, t: e.label, c: C.ink2, edge: e.n });
-    else T.push({ x: side === "r" ? x + 14 : x - 14, y: y + 4, a: side === "r" ? "start" : "end", s: 11, w: 500, t: e.label, c: C.ink2, edge: e.n });
-  }
-  return T;
-}
-function textBox(t) {
-  const w = t.t.length * t.s * (t.w >= 600 ? 0.6 : 0.56), x = t.a === "start" ? t.x : t.a === "middle" ? t.x - w / 2 : t.x - w;
-  return [x, t.y - t.s * 0.82, w, t.s * 1.02];
-}
+<main id="stage"><div id="room"><svg id="svg" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="AI software factory"></svg></div></main>
+<aside id="panel" aria-live="polite"></aside>
+<footer id="bar" hidden></footer>
+<script>
+/* ---------- the line icons: Lucide, 24 x 24 (ISC License, Copyright Lucide Icons and Contributors, lucide.dev) ---------- */
+const ICON = {
+  user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/>',
+  wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z"/>',
+  doc: '<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+  robot: '<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>',
+  layers: '<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/>',
+  list: '<path d="M3 5h.01"/><path d="M3 12h.01"/><path d="M3 19h.01"/><path d="M8 5h13"/><path d="M8 12h13"/><path d="M8 19h13"/>',
+  gauge: '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
+  gear: '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>',
+  bug: '<path d="M12 20v-9"/><path d="M14 7a4 4 0 0 1 4 4v3a6 6 0 0 1-12 0v-3a4 4 0 0 1 4-4z"/><path d="M14.12 3.88 16 2"/><path d="M21 21a4 4 0 0 0-3.81-4"/><path d="M21 5a4 4 0 0 1-3.55 3.97"/><path d="M22 13h-4"/><path d="M3 21a4 4 0 0 1 3.81-4"/><path d="M3 5a4 4 0 0 0 3.55 3.97"/><path d="M6 13H2"/><path d="m8 2 1.88 1.88"/><path d="M9 7.13V6a3 3 0 1 1 6 0v1.13"/>',
+  checklist: '<path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/>',
+  shieldok: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+  eyeoff: '<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>',
+  eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+  scale: '<path d="M12 3v18"/><path d="m19 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1"/><path d="m5 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M7 21h10"/>',
+  flask: '<path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2"/><path d="M6.453 15h11.094"/><path d="M8.5 2h7"/>',
+  branch: '<path d="M15 6a9 9 0 0 0-9 9V3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/>',
+  chart: '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+  retry: '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
+  book: '<path d="M12 5v16"/><path d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z"/>',
+  laptop: '<path d="M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z"/><path d="M20.054 15.987H3.946"/>',
+  cpu: '<path d="M12 20v2"/><path d="M12 2v2"/><path d="M17 20v2"/><path d="M17 2v2"/><path d="M2 12h2"/><path d="M2 17h2"/><path d="M2 7h2"/><path d="M20 12h2"/><path d="M20 17h2"/><path d="M20 7h2"/><path d="M7 20v2"/><path d="M7 2v2"/><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="8" y="8" width="8" height="8" rx="1"/>',
+  fork: '<circle cx="12" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><path d="M18 9v2c0 .6-.4 1-1 1H7c-.6 0-1-.4-1-1V9"/><path d="M12 12v3"/>',
+  db: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/>',
+  lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  unlock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>',
+  heart: '<path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  phone: '<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>',
+  hand: '<path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
+  flag: '<path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/>',
+  code: '<path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  moon: '<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>',
+  split: '<path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3"/><path d="m15 9 6-6"/>',
+  star: '<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  arrowr: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+  minus: '<path d="M5 12h14"/>',
+  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+  cloud: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
+  pen: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
+  train: '<path d="M9 19c-2.8 0-5-2.2-5-5v-4a8 8 0 0 1 16 0v4c0 2.8-2.2 5-5 5Z"/><path d="M8 3.1V7a4 4 0 0 0 8 0V3.1"/><path d="m9 15-1-1"/><path d="m15 15 1-1"/><path d="m8 19-2 3"/><path d="m16 19 2 3"/>',
+  power: '<path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/>',
+  wifi: '<path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/>',
+};
+/* ---------- the 26 parts ----------
+   n name · t its short line · lock rules the harness enforces · i icon · c its colour, by role · k what kind of part · x, y where · at where its words go: b below, r right, l left
+   without: what goes wrong if you leave it out · idea: where it comes from */
+const X = (i) => 100 + 186 * i, TOP = 64, HELP = 280, ROW = 480, LOW = 826, LINE = 926, BASE = 994;
+const PARTS = {
+  owner: { x: X(0), y: TOP, at: "r", n: "Owner", t: "idea · decisions · device tests", i: "user", c: "ink", k: "person", without: "Without one, the factory builds the wrong thing, fast.", idea: "Anthropic and OpenAI: a person at the key decisions" },
+  techlead: { x: X(5), y: TOP, at: "r", n: "Tech lead", t: "keeps it running · signs off · unblocks", i: "wrench", c: "code", k: "person", without: "Without one, a single stuck card blocks everything.", idea: "OpenAI: humans steer, agents do the work" },
+  spec: { x: X(0), y: ROW, at: "b", n: "Spec + rules", t: "what to build, and when it is done", i: "doc", c: "plan", k: "document", without: "Without it, agents guess what you meant and call half-done work finished.", idea: "Anthropic: a written feature list" },
+  planner: { x: X(1), y: ROW, at: "b", n: "Planner", t: "big goals → small cards", lock: ["role prompt"], i: "robot", c: "plan", k: "AI agent", without: "Without it, builders take on huge jobs and leave them half done.", idea: "Anthropic: one feature at a time" },
+  critic: { x: X(1.5), y: HELP, at: "r", n: "Plan critic", t: "coverage · order · loops", i: "robot", c: "plan", k: "AI agent", without: "Without it, one missing step wastes a whole build.", idea: "Anthropic: one AI makes, another checks" },
+  cards: { x: X(2), y: ROW, at: "b", n: "Task cards", t: "job · files · test · risk", i: "layers", c: "plan", k: "document", without: "Without them, work overlaps and nothing can be tried again.", idea: "Anthropic and OpenAI: small, clear jobs" },
+  queue: { x: X(3), y: ROW, at: "b", n: "Card queue", t: "ready once others merge", i: "list", c: "code", k: "plain code", without: "Without it, a builder starts on code that does not exist yet.", idea: "Build tools like Make: steps in order" },
+  governor: { x: X(4), y: HELP, at: "r", n: "Usage governor", t: "slows at 80% · stops at 97%", i: "gauge", c: "code", k: "plain code", without: "Without it, one run can burn the whole week's limit.", idea: "Toyota: the cord that stops the line" },
+  wave: { x: X(4), y: ROW, at: "b", n: "Wave maker", t: "no two touch one file", i: "gear", c: "code", k: "plain code", without: "Without it, two builders overwrite each other's work.", idea: "Claude Code: each agent in its own copy" },
+  lead: { x: X(5), y: ROW, at: "b", n: "Lead", t: "runs waves, never codes", lock: ["one at a time"], i: "robot", c: "build", k: "AI agent", without: "Without a lead that stays out of the code, the plan gets lost.", idea: "Anthropic: one lead, many workers" },
+  builders: { x: X(6), y: ROW, at: "b", n: "Builders", t: "one card each · own copy", lock: ["only its files", "must pass"], many: 1, i: "robot", c: "build", k: "AI agent", without: "Without these checks, agents say “done” when the code does not run.", idea: "Anthropic: finish one thing, leave it clean" },
+  attacker: { x: X(7), y: HELP, at: "r", n: "Attacker", t: "tries to break it", i: "bug", c: "check", k: "AI agent", without: "Without it, bugs a real user hits in minutes ship as passed.", idea: "Anthropic and OpenAI: red teaming" },
+  gate: { x: X(7), y: ROW, at: "b", n: "Gate", t: "re-runs every claim", lock: ["saves the proof"], i: "checklist", c: "code", k: "plain code", without: "Without it, “all tests pass” gets merged even when they fail.", idea: "OpenAI: checks in code, not promises" },
+  security: { x: X(8), y: HELP, at: "r", n: "Security + refuter", t: "risky cards only", i: "shieldok", c: "review", k: "AI agent", without: "Without it, a leaked key or an open door ships unnoticed.", idea: "Claude Code: security review" },
+  reviewer: { x: X(8), y: ROW, at: "b", n: "Blind reviewer", t: "reads code, not chat", lock: ["no vague words"], i: "eye", c: "review", k: "AI agent", without: "Without it, a builder's blind spots go straight in.", idea: "Claude Code: a second Claude checks the first" },
+  decide: { x: X(9), y: ROW, at: "b", n: "decide()", t: "code gives the answer", lock: ["pass · fix · stuck"], i: "scale", c: "code", k: "plain code", without: "Without it, an AI could argue a failing card into passing." },
+  ci: { x: X(10), y: HELP, at: "r", n: "Full test suite", t: "every test, per batch", i: "flask", c: "code", k: "plain code", without: "Without it, cards that clash with each other slip into the shared code." },
+  train: { x: X(10), y: ROW, at: "b", n: "Train runner", t: "no AI · batches of 6", lock: ["finds the bad card"], i: "train", c: "code", k: "plain code", without: "Without it, one bad card blocks every builder at once.", idea: "GitHub and Uber: a merge queue" },
+  main: { x: X(11), y: ROW, at: "b", n: "Main", t: "always green", i: "branch", c: "merge", k: "the code", without: "Without it, every new card starts on broken code.", idea: "Rust: main always passes" },
+  report: { x: X(12), y: HELP, at: "l", n: "Daily report", t: "numbers from scripts", i: "chart", c: "learn", k: "plain code", without: "Without it, stuck work stays hidden until it is costly to fix." },
+  learn: { x: X(12), y: ROW, at: "b", n: "Verify + learn", t: "planted bugs, known answers", lock: ["re-check every 20"], i: "retry", c: "learn", k: "AI + code", without: "Without it, a check that stopped working keeps saying “pass”.", idea: "Google: mutation testing" },
+  lessons: { x: X(12), y: LOW, at: "b", n: "Lessons", t: "rules + checks", i: "book", c: "learn", k: "document", without: "Without them, the same mistake happens again and again.", idea: "Every: compound engineering" },
+  host: { x: X(0), y: BASE, at: "r", n: "Host machine", t: "your Mac, always on", lock: ["tested first"], i: "laptop", c: "code", k: "runs on", without: "Without one that stays on, a build dies halfway.", idea: "Anthropic: a stable place for long runs" },
+  model: { x: X(3.2), y: BASE, at: "r", n: "Model API", t: "the agents' brains · weekly limit", lock: ["stops if too costly"], i: "cpu", c: "code", k: "runs on", without: "Without the split, you overpay for easy cards or trust a weak model with risky ones.", idea: "Anthropic: routing" },
+  github: { x: X(6.8), y: BASE, at: "r", n: "GitHub", t: "the repo, every version", i: "fork", c: "code", k: "runs on", without: "Without it, there is no earlier version to go back to." },
+  ledger: { x: X(9.9), y: BASE, at: "r", n: "Ledger", t: "state · proof · verdicts", lock: ["only scripts write it"], i: "db", c: "code", k: "runs on", without: "Without it, after a crash nobody knows what was done or proven.", idea: "Anthropic: progress in files, not in chat" },
+};
+const W = 2456, H = 1050, HALF = 28, NAME = 22, TAG = 18, MOVE = 17;
+/* ---------- the 26 arrows: number, from, to, colour (by role; dashed ones go back), what moves, its points, where the number sits and the side of its words
+   (a above, l left, r right, i in the line). "low" is just under a part's words. ---------- */
+const right = (n, a, b, c, t) => { const p = PARTS[a], q = PARTS[b]; return [n, a, b, c, t, [[p.x + HALF + (p.many ? 11 : 5), ROW], [q.x - HALF - (q.many ? 11 : 5), ROW]], [(p.x + q.x) / 2 + (p.many ? 3 : q.many ? -3 : 0), ROW, "a"]]; };
+const down = (n, a, b, c, t, dx, side, up) => { const x = PARTS[b].x + dx, y = [HELP + HALF + 5, ROW - HALF - 5]; return [n, a, b, c, t, up ? [[x, y[1]], [x, y[0]]] : [[x, y[0]], [x, y[1]]], [x, (HELP + ROW) / 2, side]]; };
+const ARROWS = (low) => [
+  [1, "owner", "spec", "plan", "writes the idea", [[X(0) - 14, TOP + 33], [X(0) - 14, ROW - 33]], [X(0) - 14, 300, "r"]],
+  right(2, "spec", "planner", "plan", "reads"), right(3, "planner", "cards", "plan", "writes cards"),
+  [4, "cards", "critic", "plan", "checks", [[X(2), ROW - 33], [X(2), 384], [X(1.5) + 15, 384], [X(1.5) + 15, HELP + 33]], [X(2), 414, "r"]],
+  [5, "critic", "planner", "plan", "fix list", [[X(1.5) - 15, HELP + 33], [X(1.5) - 15, 384], [X(1), 384], [X(1), ROW - 33]], [X(1), 414, "l"]],
+  right(6, "cards", "queue", "plan", "queued"), right(7, "queue", "wave", "plan", "ready ones"), down(8, "governor", "wave", "plan", "usage OK?", 0, "r"),
+  right(9, "wave", "lead", "build", "wave plan"), right(10, "lead", "builders", "build", "one card each"), right(11, "builders", "gate", "build", "pushes work"), down(12, "attacker", "gate", "check", "attack tests", 0, "r"),
+  right(13, "gate", "reviewer", "check", "evidence"), right(14, "reviewer", "decide", "review", "verdict"),
+  [15, "security", "decide", "review", "verdict", [[X(8), HELP + 33], [X(8), 384], [X(9), 384], [X(9), ROW - 33]], [X(9), 414, "l"]],
+  right(16, "decide", "train", "merge", "pass"),
+  [17, "decide", "builders", "back", "fix it · 2 tries max", [[X(9) - 14, low("decide")], [X(9) - 14, 700], [X(6), 700], [X(6), low("builders")]], [X(7.2), 700, "i"]],
+  [18, "decide", "planner", "back", "stuck → re-card", [[X(9) + 14, low("decide")], [X(9) + 14, 762], [X(1), 762], [X(1), low("planner")]], [X(5), 762, "i"]],
+  down(19, "train", "ci", "merge", "run batch", -17, "l", 1), down(20, "ci", "train", "merge", "green / red", 17, "r"),
+  right(21, "train", "main", "merge", "merge"), right(22, "main", "learn", "learn", "after merge"),
+  [23, "learn", "report", "learn", "numbers", [[X(12), ROW - 33], [X(12), HELP + 33]], [X(12), (HELP + ROW) / 2, "r"]],
+  [24, "report", "owner", "learn", "daily report + what needs you", [[X(12), HELP - 33], [X(12), 176], [X(0) + 14, 176], [X(0) + 14, TOP + 33]], [X(7), 176, "i"]],
+  [25, "learn", "lessons", "learn", "what failed", [[X(12), low("learn")], [X(12), LOW - 33]], [X(12), 706, "l"]],
+  [26, "lessons", "spec", "learn", "lessons become rules + checks", [[X(12) - 33, LOW], [X(0), LOW], [X(0), low("spec")]], [X(5), LOW, "i"]],
+];
 </script>
-<script id="scenes">
-// hover explainers: what kind of part it is, one plain sentence, and a 400 x 220 picture drawn by miniBuild()
+<script>
+/* ---------- the picture of each part, 400 x 220 ---------- */
 const SCENES = {
-  owner: {
-    kind: "person",
-    say: "The person who wants the product: writes the idea, makes the calls, tries it on a real phone.",
-    items: [
-      ["icon","person",62,108,"ink",1],
-      ["text",62,156,"wants the product",{"s":11,"c":"ink2"}],
-      ["arrow",[[96,96],[170,52]],"ink",{"n":1}],
-      ["arrow",[[98,108],[168,108]],"ink",{"n":2}],
-      ["arrow",[[96,120],[174,166]],"ink",{"n":3}],
-      ["icon","doc",200,46,"plan",0.8],
-      ["text",234,42,"the idea",{"a":"start","w":700}],
-      ["text",234,57,"written into the spec",{"a":"start","s":11,"c":"ink2"}],
-      ["mark","ok",187,108],
-      ["mark","no",213,108],
-      ["text",234,104,"makes the calls",{"a":"start","w":700}],
-      ["text",234,119,"when the factory asks",{"a":"start","s":11,"c":"ink2"}],
-      ["glyph","phone",198,170,"ink",1.5],
-      ["mark","ok",211,157,{"on":1}],
-      ["text",234,166,"tries it on a phone",{"a":"start","w":700}],
-      ["text",234,181,"the finished work",{"a":"start","s":11,"c":"ink2"}],
-    ],
-  },
-  techlead: {
-    kind: "person",
-    say: "Keeps the always-on machine running, signs off big decisions, and frees work that got stuck.",
-    items: [
-      ["icon","person",48,108,"ink2",1],
-      ["arrow",[[82,96],[148,52]],"ink2",{"n":1}],
-      ["arrow",[[84,108],[146,108]],"ink2",{"n":2}],
-      ["arrow",[[82,120],[148,164]],"ink2",{"n":3}],
-      ["icon","laptop",176,46,"ink2",0.8],
-      ["glyph","power",218,46,"merge",1],
-      ["text",246,42,"keeps it running",{"a":"start","w":700}],
-      ["text",246,57,"the always-on machine",{"a":"start","s":11,"c":"ink2"}],
-      ["icon","doc",176,108,"ink2",0.8],
-      ["glyph","stamp",218,108,"merge",1],
-      ["text",246,104,"signs off decisions",{"a":"start","w":700}],
-      ["text",246,119,"the big ones it proposes",{"a":"start","s":11,"c":"ink2"}],
-      ["glyph","lock",166,170,"code",1],
-      ["arrow",[[182,170],[202,170]],"merge"],
-      ["glyph","unlock",220,170,"merge",1],
-      ["text",246,166,"frees stuck work",{"a":"start","w":700}],
-      ["text",246,181,"so the card can move on",{"a":"start","s":11,"c":"ink2"}],
-    ],
-  },
-  spec: {
-    kind: "document",
-    say: "One page: what to build, how we will know it is done, and the rules. The planner and checks use it.",
-    items: [
-      ["group",10,32,244,172,"plan","one page"],
-      ["icon","doc",48,118,"plan",1.25],
-      ["glyph","star",100,72,"plan",1],
-      ["text",120,68,"the idea",{"a":"start","w":700}],
-      ["text",120,83,"what to build",{"a":"start","s":11,"c":"ink2"}],
-      ["glyph","flag",100,124,"plan",1],
-      ["text",120,120,"done means",{"a":"start","w":700}],
-      ["text",120,135,"how we know it's done",{"a":"start","s":11,"c":"ink2"}],
-      ["glyph","stop",100,176,"plan",1],
-      ["text",120,172,"the rules",{"a":"start","w":700}],
-      ["text",120,187,"nobody breaks them",{"a":"start","s":11,"c":"ink2"}],
-      ["arrow",[[260,100],[314,70]],"plan"],
-      ["icon","robot",344,62,"plan",0.9],
-      ["text",344,106,"planner reads it",{"s":11,"c":"ink2"}],
-      ["arrow",[[260,136],[314,160]],"code"],
-      ["icon","clip",344,164,"code",0.9],
-      ["text",344,208,"checks use it",{"s":11,"c":"ink2"}],
-    ],
-  },
-  planner: {
-    kind: "AI agent",
-    say: "Turns big goals into small cards one builder can finish in one go, and re-cards any that get stuck.",
-    items: [
-      ["card",58,100,"plan","big goal",96],
-      ["arrow",[[112,100],[142,100]],"plan"],
-      ["icon","robot",176,100,"plan",1],
-      ["text",114,54,"follows its role prompt",{"a":"start","s":11,"c":"ink2","dot":1}],
-      ["arrow",[[208,88],[288,50]],"plan"],
-      ["arrow",[[210,100],[288,100]],"plan"],
-      ["arrow",[[208,112],[288,150]],"plan"],
-      ["card",322,46,"plan","",52],
-      ["card",322,100,"plan","",52],
-      ["card",322,154,"plan","",52],
-      ["mark","no",348,137,{"on":1}],
-      ["arrow",[[322,177],[322,192],[176,192],[176,132]],"back",{"dash":1,"lab":"stuck: re-card it","side":"b"}],
-    ],
-  },
-  critic: {
-    kind: "AI agent",
-    say: "Checks the plan before building: nothing missing, right order, no loops; else a fix list goes back.",
-    items: [
-      ["group",10,34,74,94,"plan","the plan"],
-      ["card",47,60,"plan","",54],
-      ["card",47,102,"plan","",54],
-      ["arrow",[[90,81],[134,81]],"plan",{"n":1}],
-      ["icon","robot",166,81,"plan",1],
-      ["arrow",[[198,81],[306,81]],"merge",{"n":2,"lab":"all clear"}],
-      ["icon","queue",338,81,"code",0.8],
-      ["text",338,52,"on to the queue",{"s":11,"c":"ink2"}],
-      ["mark","ok",218,122],
-      ["text",232,126,"nothing missing",{"a":"start"}],
-      ["mark","ok",218,148],
-      ["text",232,152,"right order",{"a":"start"}],
-      ["mark","ok",218,174],
-      ["text",232,178,"no loops",{"a":"start"}],
-      ["arrow",[[166,113],[166,186],[66,186]],"back",{"dash":1,"lab":"fix list"}],
-      ["icon","robot",40,186,"plan",0.6],
-      ["text",40,160,"planner",{"s":11,"c":"ink2"}],
-    ],
-  },
-  cards: {
-    kind: "document",
-    say: "Each card is one small job: what to do, which files it may touch, its test, what comes first, risk.",
-    items: [
-      ["card",70,110,"plan","one small job",112],
-      ["line",[[132,110],[180,30]],"code",{"w":1.5}],
-      ["line",[[132,110],[180,70]],"code",{"w":1.5}],
-      ["line",[[132,110],[180,110]],"code",{"w":1.5}],
-      ["line",[[132,110],[180,150]],"code",{"w":1.5}],
-      ["line",[[132,110],[178,189]],"code",{"w":1.5}],
-      ["glyph","list",198,30,"ink",1],
-      ["text",218,27,"the job",{"a":"start","w":700}],
-      ["text",218,41,"what to do",{"a":"start","s":11,"c":"ink2"}],
-      ["glyph","lock",198,70,"ink",1],
-      ["text",218,67,"may touch",{"a":"start","w":700}],
-      ["text",218,81,"these files, nothing else",{"a":"start","s":11,"c":"ink2"}],
-      ["glyph","test",198,110,"ink",1],
-      ["text",218,107,"proves it with",{"a":"start","w":700}],
-      ["text",218,121,"its test",{"a":"start","s":11,"c":"ink2"}],
-      ["glyph","clock",198,150,"ink",1],
-      ["text",218,147,"needs first",{"a":"start","w":700}],
-      ["text",218,161,"cards that merge first",{"a":"start","s":11,"c":"ink2"}],
-      ["dot",187,190,"merge",4],
-      ["dot",197,190,"check",4],
-      ["dot",207,190,"back",4],
-      ["text",218,187,"risk",{"a":"start","w":700}],
-      ["text",218,201,"high gets stricter checks",{"a":"start","s":11,"c":"ink2"}],
-    ],
-  },
-  queue: {
-    kind: "plain code, no AI",
-    say: "Holds each card until every card it needs has merged; then it is ready for the next wave.",
-    items: [
-      ["card",60,50,"plan","card 1",64],
-      ["line",[[60,139],[60,75]],"code",{"dash":1}],
-      ["text",70,111,"needs",{"a":"start","s":11,"c":"ink2"}],
-      ["card",60,160,"plan","card 2",64],
-      ["mark","wait",92,160,{"on":1}],
-      ["arrow",[[98,50],[170,50]],"merge",{"n":1,"lab":"merges"}],
-      ["icon","branch",200,50,"merge",0.8],
-      ["mark","ok",216,66,{"on":1}],
-      ["arrow",[[200,78],[200,132]],"code",{"n":2,"lab":"card 1 is in","side":"r"}],
-      ["arrow",[[106,160],[172,160]],"code"],
-      ["icon","queue",200,160,"code",0.8],
-      ["arrow",[[226,160],[292,160]],"merge",{"n":3,"lab":"ready"}],
-      ["card",330,160,"plan","card 2",64],
-      ["mark","ok",362,160,{"on":1}],
-      ["text",330,200,"next wave",{"s":11,"c":"ink2"}],
-    ],
-  },
-  governor: {
-    kind: "plain code, no AI",
-    say: "Reads weekly usage before each wave: smaller waves at 80%, finish only at 85%, stop at 97%.",
-    items: [
-      ["text",60,37,"today",{"s":11,"w":700}],
-      ["meter",16,52,368,[[0.49,"merge","full speed","80%"],[0.69,"gold","smaller waves","85%"],[0.97,"check","finish only","97%"],[1,"back","stop",""]],0.12],
-      ["line",[[60,70],[60,120]],"line",{"dash":1}],
-      ["icon","gauge",60,150,"code"],
-      ["text",60,196,"reads weekly use",{"s":11,"c":"ink2"}],
-      ["arrow",[[94,150],[290,150]],"code",{"lab":"OK to start?"}],
-      ["icon","gear",330,150,"code",0.9],
-      ["mark","ok",352,130,{"on":1}],
-      ["text",330,196,"wave maker",{"s":11,"c":"ink2"}],
-    ],
-  },
-  wave: {
-    kind: "plain code, no AI",
-    say: "Picks ready cards that touch different files, so two builders never edit the same file at once.",
-    items: [
-      ["group",14,30,84,176,"plan","ready cards"],
-      ["card",56,64,"plan","file A"],
-      ["card",56,118,"plan","file B"],
-      ["card",56,172,"plan","file A"],
-      ["arrow",[[104,118],[150,118]],"code",{"n":1}],
-      ["icon","gear",180,118,"code",0.9],
-      ["text",180,162,"checks files",{"s":11,"c":"ink2"}],
-      ["group",240,30,146,72,"build","this wave"],
-      ["card",280,66,"plan","file A"],
-      ["card",346,66,"plan","file B"],
-      ["arrow",[[207,104],[236,82]],"build",{"n":2}],
-      ["text",300,142,"next wave",{"s":11,"w":700,"c":"code"}],
-      ["card",300,172,"plan","file A"],
-      ["mark","wait",336,172,{"on":1}],
-      ["arrow",[[207,132],[264,168]],"code",{"n":3}],
-      ["text",300,208,"waits: file A is busy",{"s":11,"c":"ink2"}],
-    ],
-  },
-  lead: {
-    kind: "AI agent",
-    say: "Hands one card to each builder and waits for the wave; it never writes code itself.",
-    items: [
-      ["icon","robot",56,42,"build"],
-      ["arrow",[[88,42],[240,42]],"build",{"lab":"one card each"}],
-      ["arrow",[[88,50],[240,94]],"build"],
-      ["arrow",[[88,58],[240,146]],"build"],
-      ["card",270,42,"plan","",50],
-      ["card",270,94,"plan","",50],
-      ["card",270,146,"plan","",50],
-      ["icon","robots",340,42,"build",0.75],
-      ["icon","robots",340,94,"build",0.75],
-      ["icon","robots",340,146,"build",0.75],
-      ["glyph","lock",24,116,"ink"],
-      ["text",54,120,"one lead at a time",{"a":"start","s":11,"dot":1}],
-      ["glyph","heart",24,150,"back"],
-      ["text",54,154,"heartbeat while it works",{"a":"start","s":11,"dot":1}],
-      ["glyph","code",24,184,"ink"],
-      ["mark","no",34,192,{"on":1}],
-      ["text",54,188,"never writes code",{"a":"start","s":11}],
-    ],
-  },
-  builders: {
-    kind: "AI agent",
-    say: "Each builder takes one card, works in its own copy of the code, and must pass its checks to stop.",
-    items: [
-      ["card",32,84,"plan","",40],
-      ["icon","robots",84,84,"build",0.85],
-      ["arrow",[[112,84],[140,84]],"build"],
-      ["group",146,48,150,76,"build","its own copy"],
-      ["file",186,78,"code"],
-      ["glyph","test",250,76,"build",1.2],
-      ["text",250,104,"tests",{"s":11,"c":"ink2"}],
-      ["arrow",[[302,84],[330,84]],"merge"],
-      ["mark","ok",346,84],
-      ["text",346,114,"checked,",{"s":11,"c":"ink2"}],
-      ["text",346,128,"then done",{"s":11,"c":"ink2"}],
-      ["glyph","lock",112,166,"ink"],
-      ["text",142,170,"only its card's files",{"a":"start","s":11,"dot":1}],
-      ["glyph","flag",112,198,"ink"],
-      ["text",142,202,"checks before it stops",{"a":"start","s":11,"dot":1}],
-    ],
-  },
-  attacker: {
-    kind: "AI agent",
-    say: "Writes extra tests to break the new code; if one breaks it, the card goes back to the builder.",
-    items: [
-      ["icon","bug",34,108,"check",0.9],
-      ["bubble",122,46,"empty input"],
-      ["bubble",122,106,"huge number"],
-      ["bubble",122,166,"twice in a row"],
-      ["arrow",[[174,46],[212,98]],"check"],
-      ["arrow",[[174,106],[212,108]],"check"],
-      ["arrow",[[184,164],[212,120]],"check"],
-      ["file",226,108,"code"],
-      ["arrow",[[240,98],[272,58]],"merge"],
-      ["arrow",[[242,112],[272,160]],"back",{"dash":1}],
-      ["mark","ok",286,50],
-      ["text",302,46,"it held up",{"a":"start","w":700,"c":"merge"}],
-      ["text",302,61,"moves on",{"a":"start","s":11,"c":"ink2"}],
-      ["mark","no",286,170],
-      ["text",302,166,"it broke",{"a":"start","w":700,"c":"back"}],
-      ["text",302,181,"back to builder",{"a":"start","s":11,"c":"ink2"}],
-    ],
-  },
-  gate: {
-    kind: "plain code, no AI",
-    say: "Never takes \"it works\" on trust: re-runs the tests itself and saves the output as proof.",
-    items: [
-      ["bubble",84,58,"tests pass!"],
-      ["icon","robots",48,122,"build"],
-      ["arrow",[[80,122],[132,122]],"code"],
-      ["icon","clip",164,122,"code"],
-      ["text",164,166,"runs them again",{"s":11,"c":"ink2"}],
-      ["arrow",[[196,122],[226,122]],"code"],
-      ["text",242,88,"same as claimed?",{"s":11,"c":"ink2"}],
-      ["mark","ok",242,106],
-      ["mark","no",242,138],
-      ["arrow",[[258,122],[296,122]],"code"],
-      ["icon","db",330,122,"code"],
-      ["text",336,166,"proof saved",{"s":11,"c":"ink2","dot":1}],
-    ],
-  },
-  security: {
-    kind: "AI agent",
-    say: "Only risky cards get a security review; a refuter tries to disprove each finding. Survivors count.",
-    items: [
-      ["card",46,76,"plan","high risk",72],
-      ["text",10,110,"money, keys, data",{"a":"start","s":11,"c":"ink2"}],
-      ["arrow",[[86,76],[108,76]],"review"],
-      ["icon","shield",136,76,"review",0.85],
-      ["arrow",[[164,76],[208,76]],"review",{"lab":"a hole?"}],
-      ["icon","robot",238,76,"review",0.8],
-      ["text",238,114,"refuter",{"s":12,"w":700,"c":"review"}],
-      ["text",238,129,"tries to disprove it",{"s":11,"c":"ink2"}],
-      ["arrow",[[264,68],[288,50]],"back"],
-      ["mark","no",302,46],
-      ["text",318,43,"real hole",{"a":"start","w":700,"c":"back"}],
-      ["text",318,58,"fix it",{"a":"start","s":11,"c":"ink2"}],
-      ["arrow",[[264,84],[288,102]],"merge"],
-      ["mark","ok",302,106],
-      ["text",318,103,"no hole",{"a":"start","w":700,"c":"merge"}],
-      ["text",318,118,"disproved",{"a":"start","s":11,"c":"ink2"}],
-      ["card",46,184,"plan","low risk",66],
-      ["arrow",[[84,184],[384,184]],"code",{"lab":"skips the review"}],
-    ],
-  },
-  reviewer: {
-    kind: "AI agent",
-    say: "Judges only the code and the card, never the chat; a verdict that cites no line is asked again.",
-    items: [
-      ["group",12,30,112,74,"review","reads only"],
-      ["card",46,64,"plan","task",52],
-      ["file",100,60,"code"],
-      ["arrow",[[128,70],[164,92]],"review"],
-      ["icon","eye",196,104,"review",1],
-      ["arrow",[[226,92],[250,72]],"review"],
-      ["bubble",322,50,"pass: see line 42"],
-      ["mark","ok",384,39,{"on":1}],
-      ["arrow",[[226,116],[266,146]],"review"],
-      ["bubble",326,152,"probably fine",{"strike":1}],
-      ["arrow",[[282,134],[228,104]],"back",{"dash":1}],
-      ["text",276,196,"no line: ask again",{"a":"start","s":11,"c":"back","dot":1}],
-      ["icon","robots",30,194,"build",0.6],
-      ["bubble",120,166,"trust me, it works",{"strike":1}],
-      ["text",120,203,"never sees the chat",{"s":11,"c":"ink2"}],
-    ],
-  },
-  decide: {
-    kind: "plain code, no AI",
-    say: "Plain code, not AI, reads every check and gives one answer: pass, fix (2 tries max) or stuck.",
-    items: [
-      ["group",12,30,134,172,"code","every check"],
-      ["icon","clip",38,66,"code",0.6],
-      ["text",60,70,"tests re-run",{"a":"start","s":11,"c":"ink2"}],
-      ["icon","eye",38,116,"review",0.6],
-      ["text",60,120,"code review",{"a":"start","s":11,"c":"ink2"}],
-      ["icon","shield",38,166,"review",0.6],
-      ["text",60,170,"security",{"a":"start","s":11,"c":"ink2"}],
-      ["arrow",[[150,116],[182,116]],"code"],
-      ["icon","scale",214,116,"code"],
-      ["text",214,160,"plain code",{"s":11,"c":"ink2"}],
-      ["arrow",[[244,106],[282,58]],"merge"],
-      ["arrow",[[244,116],[282,116]],"back",{"dash":1}],
-      ["arrow",[[244,126],[282,174]],"back",{"dash":1}],
-      ["mark","ok",296,56],
-      ["text",312,52,"pass",{"a":"start","w":700,"c":"merge"}],
-      ["text",312,67,"merge it",{"a":"start","s":11,"c":"ink2"}],
-      ["mark","warn",296,116],
-      ["text",312,112,"fix",{"a":"start","w":700,"c":"check"}],
-      ["text",312,127,"2 tries max",{"a":"start","s":11,"c":"ink2"}],
-      ["mark","no",296,176],
-      ["text",312,172,"stuck",{"a":"start","w":700,"c":"back"}],
-      ["text",312,187,"re-card it",{"a":"start","s":11,"c":"ink2"}],
-    ],
-  },
-  ci: {
-    kind: "plain code, no AI",
-    say: "Runs every test on the whole batch at once, in the cloud, and tells the train runner green or red.",
-    items: [
-      ["group",12,48,100,118,"plan","one batch"],
-      ["card",40,72,"plan","",30],
-      ["card",84,72,"plan","",30],
-      ["card",40,108,"plan","",30],
-      ["card",84,108,"plan","",30],
-      ["card",40,144,"plan","",30],
-      ["card",84,144,"plan","",30],
-      ["arrow",[[116,108],[158,108]],"code"],
-      ["icon","cloud",190,104,"code",1],
-      ["glyph","test",150,154,"code",0.7],
-      ["glyph","test",170,154,"code",0.7],
-      ["glyph","test",190,154,"code",0.7],
-      ["glyph","test",210,154,"code",0.7],
-      ["glyph","test",230,154,"code",0.7],
-      ["text",190,184,"every test, at once",{"s":11,"c":"ink2"}],
-      ["arrow",[[222,92],[264,68]],"merge"],
-      ["mark","ok",278,64],
-      ["text",292,60,"green",{"a":"start","w":700,"c":"merge"}],
-      ["text",292,75,"merge the batch",{"a":"start","s":11,"c":"ink2"}],
-      ["arrow",[[222,116],[264,140]],"back"],
-      ["mark","no",278,144],
-      ["text",292,140,"red",{"a":"start","w":700,"c":"back"}],
-      ["text",292,155,"find the bad card",{"a":"start","s":11,"c":"ink2"}],
-    ],
-  },
-  train: {
-    kind: "plain code, no AI",
-    say: "No AI: merges passed cards in batches of up to 6; on red it finds the bad card, re-tests the rest.",
-    items: [
-      ["group",12,34,110,82,"plan","batch of up to 6"],
-      ["card",34,55,"plan","",28],
-      ["card",67,55,"plan","",28],
-      ["card",100,55,"plan","",28],
-      ["card",34,95,"plan","",28],
-      ["card",67,95,"plan","",28],
-      ["card",100,95,"plan","",28],
-      ["arrow",[[126,75],[150,75]],"code"],
-      ["icon","train",180,75,"code",0.9],
-      ["arrow",[[208,66],[326,66]],"merge",{"lab":"green: all merge"}],
-      ["icon","branch",358,72,"merge",0.9],
-      ["arrow",[[180,104],[180,136]],"back",{"lab":"red","side":"l"}],
-      ["glyph","split",180,154,"code",1],
-      ["text",80,152,"split to find",{"a":"start","s":11,"c":"ink2","dot":1}],
-      ["text",80,167,"the bad one",{"a":"start","s":11,"c":"ink2"}],
-      ["arrow",[[196,154],[358,154],[358,100]],"merge",{"lab":"re-test, then merge"}],
-      ["arrow",[[192,172],[226,192]],"back",{"dash":1}],
-      ["card",264,196,"back","bad one",60],
-      ["text",304,200,"sent back",{"a":"start","s":11,"c":"back"}],
-    ],
-  },
-  main: {
-    kind: "the code",
-    say: "Only takes cards that passed every test, so it always works; a bad card is found and taken out.",
-    items: [
-      ["icon","branch",40,80,"merge",0.9],
-      ["line",[[72,80],[388,80]],"merge",{"w":4}],
-      ["dot",96,80,"merge",6],
-      ["dot",140,80,"merge",6],
-      ["dot",184,80,"merge",6],
-      ["dot",230,80,"merge",6],
-      ["dot",372,80,"merge",6],
-      ["text",230,50,"always works",{"s":13,"w":700,"c":"merge"}],
-      ["card",140,158,"plan","",60],
-      ["mark","ok",170,141,{"on":1}],
-      ["arrow",[[140,137],[140,91]],"merge"],
-      ["card",230,158,"plan","",60],
-      ["mark","ok",260,141,{"on":1}],
-      ["arrow",[[230,137],[230,91]],"merge"],
-      ["text",185,193,"passed every test",{"s":11,"c":"ink2"}],
-      ["card",330,158,"back","",60],
-      ["arrow",[[330,137],[330,116]],"back"],
-      ["mark","no",330,102],
-      ["text",330,193,"failed: never lands",{"s":11,"c":"back"}],
-    ],
-  },
-  report: {
-    kind: "plain code, no AI",
-    say: "A daily script, not an AI, counts cards and usage and tells the owner and tech lead what needs them.",
-    items: [
-      ["icon","db",24,104,"ink2",0.65],
-      ["text",24,140,"ledger",{"s":11,"c":"ink2"}],
-      ["arrow",[[46,104],[78,104]],"code"],
-      ["icon","gear",100,104,"code",0.7],
-      ["text",100,140,"script counts",{"s":11,"c":"ink2"}],
-      ["arrow",[[122,104],[158,104]],"code"],
-      ["group",164,34,158,160,"learn","daily report"],
-      ["bars",178,132,[[60,"merge","merged"],[18,"back","failed"],[30,"check","stuck"]]],
-      ["glyph","list",192,172,"learn",0.9],
-      ["text",208,176,"what needs you",{"a":"start","s":11}],
-      ["arrow",[[326,90],[346,74]],"code"],
-      ["icon","person",368,60,"ink",0.7],
-      ["text",368,96,"owner",{"s":11,"c":"ink2"}],
-      ["arrow",[[326,128],[346,146]],"code"],
-      ["icon","person",368,160,"ink2",0.7],
-      ["text",368,196,"tech lead",{"s":11,"c":"ink2"}],
-    ],
-  },
-  learn: {
-    kind: "AI + code",
-    say: "Checks the checkers (planted bugs, known answers, re-checks) and sends what failed to lessons.",
-    items: [
-      ["icon","bug",30,78,"check",0.7],
-      ["arrow",[[52,78],[66,78]],"check"],
-      ["card",94,78,"plan","",44],
-      ["mark","ok",116,61,{"on":1}],
-      ["text",70,126,"every 20 cards",{"w":700}],
-      ["text",70,142,"planted bug: caught?",{"s":11,"c":"ink2"}],
-      ["icon","eye",196,78,"review",0.85],
-      ["glyph","star",232,60,"gold",0.8],
-      ["text",205,126,"known answers",{"w":700}],
-      ["text",205,142,"still right?",{"s":11,"c":"ink2"}],
-      ["icon","loop",330,78,"learn",1],
-      ["text",281,126,"every 50 merges",{"a":"start","w":700,"dot":1}],
-      ["text",330,142,"re-check a sample",{"s":11,"c":"ink2"}],
-      ["glyph","stop",30,176,"back",1],
-      ["text",48,180,"a miss halts the waves",{"a":"start","w":600,"c":"back"}],
-      ["text",232,180,"what failed",{"a":"start","s":11,"c":"ink2"}],
-      ["arrow",[[306,176],[330,176]],"learn"],
-      ["icon","book",352,176,"learn",0.5],
-      ["text",352,204,"lessons",{"s":11,"w":600,"c":"learn"}],
-    ],
-  },
-  lessons: {
-    kind: "document",
-    say: "Every failure becomes a written lesson, then a new rule and a new check, so it can't happen twice.",
-    items: [
-      ["card",56,104,"plan","",60],
-      ["mark","no",84,89,{"on":1}],
-      ["text",56,144,"something failed",{"s":11,"c":"ink2"}],
-      ["arrow",[[94,104],[132,104]],"learn"],
-      ["icon","book",160,104,"learn",0.9],
-      ["text",160,146,"write down why",{"s":11,"c":"ink2"}],
-      ["arrow",[[190,92],[226,62]],"plan"],
-      ["arrow",[[190,116],[226,146]],"code"],
-      ["icon","doc",252,56,"plan",0.8],
-      ["icon","clip",252,152,"code",0.8],
-      ["text",282,54,"new rule",{"a":"start","w":700}],
-      ["text",282,70,"in the spec",{"a":"start","s":11,"c":"ink2"}],
-      ["text",282,150,"new check",{"a":"start","w":700}],
-      ["text",282,166,"catches a repeat",{"a":"start","s":11,"c":"ink2"}],
-    ],
-  },
-  host: {
-    kind: "runs on",
-    say: "An always-on computer runs the factory in shifts, after a test run with dummy cards proves it works.",
-    items: [
-      ["glyph","power",60,34,"merge",1],
-      ["text",78,38,"always on",{"a":"start","w":600,"c":"merge"}],
-      ["icon","laptop",60,92,"ink2",1],
-      ["line",[[60,122],[60,146]],"code"],
-      ["icon","db",60,168,"code",0.7],
-      ["text",60,206,"own test database",{"s":11,"c":"ink2"}],
-      ["arrow",[[92,78],[150,56]],"code",{"n":1}],
-      ["group",156,22,144,62,"code","platform test first"],
-      ["card",192,60,"code","dummy",56],
-      ["mark","ok",218,45,{"on":1}],
-      ["card",258,60,"code","dummy",56],
-      ["mark","ok",284,45,{"on":1}],
-      ["arrow",[[92,106],[176,146]],"code",{"n":2}],
-      ["glyph","sun",200,152,"gold",1.2],
-      ["arrow",[[220,152],[262,152]],"code"],
-      ["glyph","moon",284,152,"ink2",1.2],
-      ["text",242,188,"shifts, day and night",{"s":11,"c":"ink2"}],
-    ],
-  },
-  model: {
-    kind: "runs on",
-    say: "The AI every agent thinks with: a cheap model for easy cards, the strongest for risky ones.",
-    items: [
-      ["icon","robots",32,92,"build",0.75],
-      ["text",32,128,"agents",{"s":11,"c":"ink2"}],
-      ["arrow",[[56,82],[86,62]],"code"],
-      ["arrow",[[56,102],[86,122]],"code"],
-      ["card",122,52,"plan","easy",60],
-      ["card",122,132,"plan","risky",60],
-      ["arrow",[[156,52],[196,52]],"code"],
-      ["icon","chip",214,52,"ink2",0.5],
-      ["text",236,56,"small, cheap model",{"a":"start","s":11,"c":"ink2"}],
-      ["arrow",[[156,132],[184,132]],"code"],
-      ["icon","chip",214,132,"ink2",1],
-      ["text",250,136,"strongest model",{"a":"start","s":11,"c":"ink2"}],
-      ["text",16,170,"weekly limit",{"a":"start","w":700,"c":"ink"}],
-      ["meter",16,180,160,[[0.62,"check","used"],[1,"line"]],0.62],
-      ["glyph","stop",210,188,"back",1],
-      ["text",238,184,"kill check at 20 cards",{"a":"start","s":11,"dot":1}],
-      ["text",238,200,"too costly per card: stop",{"a":"start","s":11,"c":"ink2"}],
-    ],
-  },
-  github: {
-    kind: "runs on",
-    say: "Holds the code and runs every test on each batch before it can merge.",
-    items: [
-      ["text",6,38,"train runner",{"a":"start","s":11,"c":"ink2"}],
-      ["icon","train",36,70,"code",0.8],
-      ["arrow",[[62,70],[148,70]],"code",{"n":1,"lab":"push the batch"}],
-      ["icon","branch",178,70,"ink2",1],
-      ["text",178,114,"holds the code",{"s":11,"c":"ink2"}],
-      ["arrow",[[208,70],[262,70]],"code",{"n":2}],
-      ["icon","cloud",292,70,"code",1],
-      ["text",292,114,"runs every test",{"s":11,"c":"ink2"}],
-      ["arrow",[[322,70],[370,70],[370,168],[36,168],[36,98]],"code",{"n":3,"lab":"pass or fail"}],
-      ["mark","ok",150,151],
-      ["mark","no",256,151],
-    ],
-  },
-  ledger: {
-    kind: "runs on",
-    say: "The factory's notebook of every card, proof and verdict. Only scripts write it; agents just read.",
-    items: [
-      ["text",14,54,"only scripts write it",{"a":"start","dot":1}],
-      ["icon","gear",40,98,"code",0.8],
-      ["mark","ok",58,80,{"on":1}],
-      ["arrow",[[66,98],[140,98]],"merge",{"lab":"writes"}],
-      ["icon","db",170,98,"ink2",1],
-      ["text",170,146,"every card,",{"s":11,"c":"ink2"}],
-      ["text",170,162,"its proof,",{"s":11,"c":"ink2"}],
-      ["text",170,178,"and its verdict",{"s":11,"c":"ink2"}],
-      ["arrow",[[200,90],[306,90]],"code",{"lab":"reads"}],
-      ["icon","robots",334,98,"build",0.8],
-      ["text",334,136,"agents",{"s":11,"c":"ink2"}],
-      ["arrow",[[309,110],[230,110]],"code",{"lab":"can't edit it","side":"b"}],
-      ["mark","no",216,110],
-    ],
-  },
+  owner: [
+    ["icon","person",62,108,"ink",1],
+    ["text",62,156,"wants the product",{"s":11,"c":"ink2"}],
+    ["arrow",[[96,96],[170,52]],"ink",{"n":1}],
+    ["arrow",[[98,108],[168,108]],"ink",{"n":2}],
+    ["arrow",[[96,120],[174,166]],"ink",{"n":3}],
+    ["icon","doc",200,46,"plan",0.8],
+    ["text",234,42,"the idea",{"a":"start","w":700}],
+    ["text",234,57,"written into the spec",{"a":"start","s":11,"c":"ink2"}],
+    ["mark","ok",187,108],
+    ["mark","no",213,108],
+    ["text",234,104,"makes the calls",{"a":"start","w":700}],
+    ["text",234,119,"when the factory asks",{"a":"start","s":11,"c":"ink2"}],
+    ["glyph","phone",198,170,"ink",1.5],
+    ["mark","ok",211,157,{"on":1}],
+    ["text",234,166,"tries it on a phone",{"a":"start","w":700}],
+    ["text",234,181,"the finished work",{"a":"start","s":11,"c":"ink2"}],
+  ],
+  techlead: [
+    ["icon","person",48,108,"ink2",1],
+    ["arrow",[[82,96],[148,52]],"ink2",{"n":1}],
+    ["arrow",[[84,108],[146,108]],"ink2",{"n":2}],
+    ["arrow",[[82,120],[148,164]],"ink2",{"n":3}],
+    ["icon","laptop",176,46,"ink2",0.8],
+    ["glyph","power",218,46,"merge",1],
+    ["text",246,42,"keeps it running",{"a":"start","w":700}],
+    ["text",246,57,"the always-on machine",{"a":"start","s":11,"c":"ink2"}],
+    ["icon","doc",176,108,"ink2",0.8],
+    ["glyph","stamp",218,108,"merge",1],
+    ["text",246,104,"signs off decisions",{"a":"start","w":700}],
+    ["text",246,119,"the big ones it proposes",{"a":"start","s":11,"c":"ink2"}],
+    ["glyph","lock",166,170,"code",1],
+    ["arrow",[[182,170],[202,170]],"merge"],
+    ["glyph","unlock",220,170,"merge",1],
+    ["text",246,166,"frees stuck work",{"a":"start","w":700}],
+    ["text",246,181,"so the card can move on",{"a":"start","s":11,"c":"ink2"}],
+  ],
+  spec: [
+    ["group",10,32,244,172,"plan","one page"],
+    ["icon","doc",48,118,"plan",1.25],
+    ["glyph","star",100,72,"plan",1],
+    ["text",120,68,"the idea",{"a":"start","w":700}],
+    ["text",120,83,"what to build",{"a":"start","s":11,"c":"ink2"}],
+    ["glyph","flag",100,124,"plan",1],
+    ["text",120,120,"done means",{"a":"start","w":700}],
+    ["text",120,135,"how we know it's done",{"a":"start","s":11,"c":"ink2"}],
+    ["glyph","stop",100,176,"plan",1],
+    ["text",120,172,"the rules",{"a":"start","w":700}],
+    ["text",120,187,"nobody breaks them",{"a":"start","s":11,"c":"ink2"}],
+    ["arrow",[[260,100],[314,70]],"plan"],
+    ["icon","robot",344,62,"plan",0.9],
+    ["text",344,106,"planner reads it",{"s":11,"c":"ink2"}],
+    ["arrow",[[260,136],[314,160]],"code"],
+    ["icon","clip",344,164,"code",0.9],
+    ["text",344,208,"checks use it",{"s":11,"c":"ink2"}],
+  ],
+  planner: [
+    ["card",58,100,"plan","big goal",96],
+    ["arrow",[[112,100],[142,100]],"plan"],
+    ["icon","robot",176,100,"plan",1],
+    ["text",114,54,"follows its role prompt",{"a":"start","s":11,"c":"ink2","dot":1}],
+    ["arrow",[[208,88],[288,50]],"plan"],
+    ["arrow",[[210,100],[288,100]],"plan"],
+    ["arrow",[[208,112],[288,150]],"plan"],
+    ["card",322,46,"plan","",52],
+    ["card",322,100,"plan","",52],
+    ["card",322,154,"plan","",52],
+    ["mark","no",348,137,{"on":1}],
+    ["arrow",[[322,177],[322,192],[176,192],[176,132]],"back",{"dash":1,"lab":"stuck: re-card it","side":"b"}],
+  ],
+  critic: [
+    ["group",10,34,74,94,"plan","the plan"],
+    ["card",47,60,"plan","",54],
+    ["card",47,102,"plan","",54],
+    ["arrow",[[90,81],[134,81]],"plan",{"n":1}],
+    ["icon","robot",166,81,"plan",1],
+    ["arrow",[[198,81],[306,81]],"merge",{"n":2,"lab":"all clear"}],
+    ["icon","queue",338,81,"code",0.8],
+    ["text",338,52,"on to the queue",{"s":11,"c":"ink2"}],
+    ["mark","ok",218,122],
+    ["text",232,126,"nothing missing",{"a":"start"}],
+    ["mark","ok",218,148],
+    ["text",232,152,"right order",{"a":"start"}],
+    ["mark","ok",218,174],
+    ["text",232,178,"no loops",{"a":"start"}],
+    ["arrow",[[166,113],[166,186],[66,186]],"back",{"dash":1,"lab":"fix list"}],
+    ["icon","robot",40,186,"plan",0.6],
+    ["text",40,160,"planner",{"s":11,"c":"ink2"}],
+  ],
+  cards: [
+    ["card",70,110,"plan","one small job",112],
+    ["line",[[132,110],[180,30]],"code",{"w":1.5}],
+    ["line",[[132,110],[180,70]],"code",{"w":1.5}],
+    ["line",[[132,110],[180,110]],"code",{"w":1.5}],
+    ["line",[[132,110],[180,150]],"code",{"w":1.5}],
+    ["line",[[132,110],[178,189]],"code",{"w":1.5}],
+    ["glyph","list",198,30,"ink",1],
+    ["text",218,27,"the job",{"a":"start","w":700}],
+    ["text",218,41,"what to do",{"a":"start","s":11,"c":"ink2"}],
+    ["glyph","lock",198,70,"ink",1],
+    ["text",218,67,"may touch",{"a":"start","w":700}],
+    ["text",218,81,"these files, nothing else",{"a":"start","s":11,"c":"ink2"}],
+    ["glyph","test",198,110,"ink",1],
+    ["text",218,107,"proves it with",{"a":"start","w":700}],
+    ["text",218,121,"its test",{"a":"start","s":11,"c":"ink2"}],
+    ["glyph","clock",198,150,"ink",1],
+    ["text",218,147,"needs first",{"a":"start","w":700}],
+    ["text",218,161,"cards that merge first",{"a":"start","s":11,"c":"ink2"}],
+    ["dot",187,190,"merge",4],
+    ["dot",197,190,"check",4],
+    ["dot",207,190,"back",4],
+    ["text",218,187,"risk",{"a":"start","w":700}],
+    ["text",218,201,"high gets stricter checks",{"a":"start","s":11,"c":"ink2"}],
+  ],
+  queue: [
+    ["card",60,50,"plan","card 1",64],
+    ["line",[[60,139],[60,75]],"code",{"dash":1}],
+    ["text",70,111,"needs",{"a":"start","s":11,"c":"ink2"}],
+    ["card",60,160,"plan","card 2",64],
+    ["mark","wait",92,160,{"on":1}],
+    ["arrow",[[98,50],[170,50]],"merge",{"n":1,"lab":"merges"}],
+    ["icon","branch",200,50,"merge",0.8],
+    ["mark","ok",216,66,{"on":1}],
+    ["arrow",[[200,78],[200,132]],"code",{"n":2,"lab":"card 1 is in","side":"r"}],
+    ["arrow",[[106,160],[172,160]],"code"],
+    ["icon","queue",200,160,"code",0.8],
+    ["arrow",[[226,160],[292,160]],"merge",{"n":3,"lab":"ready"}],
+    ["card",330,160,"plan","card 2",64],
+    ["mark","ok",362,160,{"on":1}],
+    ["text",330,200,"next wave",{"s":11,"c":"ink2"}],
+  ],
+  governor: [
+    ["text",60,37,"today",{"s":11,"w":700}],
+    ["meter",16,52,368,[[0.49,"merge","full speed","80%"],[0.69,"gold","smaller waves","85%"],[0.97,"check","finish only","97%"],[1,"back","stop",""]],0.12],
+    ["line",[[60,70],[60,120]],"line",{"dash":1}],
+    ["icon","gauge",60,150,"code"],
+    ["text",60,196,"reads weekly use",{"s":11,"c":"ink2"}],
+    ["arrow",[[94,150],[290,150]],"code",{"lab":"OK to start?"}],
+    ["icon","gear",330,150,"code",0.9],
+    ["mark","ok",352,130,{"on":1}],
+    ["text",330,196,"wave maker",{"s":11,"c":"ink2"}],
+  ],
+  wave: [
+    ["group",14,30,84,176,"plan","ready cards"],
+    ["card",56,64,"plan","file A"],
+    ["card",56,118,"plan","file B"],
+    ["card",56,172,"plan","file A"],
+    ["arrow",[[104,118],[150,118]],"code",{"n":1}],
+    ["icon","gear",180,118,"code",0.9],
+    ["text",180,162,"checks files",{"s":11,"c":"ink2"}],
+    ["group",240,30,146,72,"build","this wave"],
+    ["card",280,66,"plan","file A"],
+    ["card",346,66,"plan","file B"],
+    ["arrow",[[207,104],[236,82]],"build",{"n":2}],
+    ["text",300,142,"next wave",{"s":11,"w":700,"c":"code"}],
+    ["card",300,172,"plan","file A"],
+    ["mark","wait",336,172,{"on":1}],
+    ["arrow",[[207,132],[264,168]],"code",{"n":3}],
+    ["text",300,208,"waits: file A is busy",{"s":11,"c":"ink2"}],
+  ],
+  lead: [
+    ["icon","robot",56,42,"build"],
+    ["arrow",[[88,42],[240,42]],"build",{"lab":"one card each"}],
+    ["arrow",[[88,50],[240,94]],"build"],
+    ["arrow",[[88,58],[240,146]],"build"],
+    ["card",270,42,"plan","",50],
+    ["card",270,94,"plan","",50],
+    ["card",270,146,"plan","",50],
+    ["icon","robots",340,42,"build",0.75],
+    ["icon","robots",340,94,"build",0.75],
+    ["icon","robots",340,146,"build",0.75],
+    ["glyph","lock",24,116,"ink"],
+    ["text",54,120,"one lead at a time",{"a":"start","s":11}],
+    ["glyph","heart",24,150,"back"],
+    ["text",54,154,"heartbeat while it works",{"a":"start","s":11}],
+    ["glyph","code",24,184,"ink"],
+    ["mark","no",34,192,{"on":1}],
+    ["text",54,188,"never writes code",{"a":"start","s":11}],
+  ],
+  builders: [
+    ["card",32,84,"plan","",40],
+    ["icon","robots",84,84,"build",0.85],
+    ["arrow",[[112,84],[140,84]],"build"],
+    ["group",146,48,150,76,"build","its own copy"],
+    ["file",186,78,"code"],
+    ["glyph","test",250,76,"build",1.2],
+    ["text",250,104,"tests",{"s":11,"c":"ink2"}],
+    ["arrow",[[302,84],[330,84]],"merge"],
+    ["mark","ok",346,84],
+    ["text",346,114,"checked,",{"s":11,"c":"ink2"}],
+    ["text",346,128,"then done",{"s":11,"c":"ink2"}],
+    ["glyph","lock",112,166,"ink"],
+    ["text",142,170,"only its card's files",{"a":"start","s":11}],
+    ["glyph","flag",112,198,"ink"],
+    ["text",142,202,"checks before it stops",{"a":"start","s":11}],
+  ],
+  attacker: [
+    ["icon","bug",34,108,"check",0.9],
+    ["bubble",122,46,"empty input"],
+    ["bubble",122,106,"huge number"],
+    ["bubble",122,166,"twice in a row"],
+    ["arrow",[[174,46],[212,98]],"check"],
+    ["arrow",[[174,106],[212,108]],"check"],
+    ["arrow",[[184,164],[212,120]],"check"],
+    ["file",226,108,"code"],
+    ["arrow",[[240,98],[272,58]],"merge"],
+    ["arrow",[[242,112],[272,160]],"back",{"dash":1}],
+    ["mark","ok",286,50],
+    ["text",302,46,"it held up",{"a":"start","w":700,"c":"merge"}],
+    ["text",302,61,"moves on",{"a":"start","s":11,"c":"ink2"}],
+    ["mark","no",286,170],
+    ["text",302,166,"it broke",{"a":"start","w":700,"c":"back"}],
+    ["text",302,181,"back to builder",{"a":"start","s":11,"c":"ink2"}],
+  ],
+  gate: [
+    ["bubble",84,58,"tests pass!"],
+    ["icon","robots",48,122,"build"],
+    ["arrow",[[80,122],[132,122]],"code"],
+    ["icon","clip",164,122,"code"],
+    ["text",164,166,"runs them again",{"s":11,"c":"ink2"}],
+    ["arrow",[[196,122],[226,122]],"code"],
+    ["text",242,88,"same as claimed?",{"s":11,"c":"ink2"}],
+    ["mark","ok",242,106],
+    ["mark","no",242,138],
+    ["arrow",[[258,122],[296,122]],"code"],
+    ["icon","db",330,122,"code"],
+    ["text",336,166,"proof saved",{"s":11,"c":"ink2","dot":1}],
+  ],
+  security: [
+    ["card",46,76,"plan","high risk",72],
+    ["text",10,110,"money, keys, data",{"a":"start","s":11,"c":"ink2"}],
+    ["arrow",[[86,76],[108,76]],"review"],
+    ["icon","shield",136,76,"review",0.85],
+    ["arrow",[[164,76],[208,76]],"review",{"lab":"a hole?"}],
+    ["icon","robot",238,76,"review",0.8],
+    ["text",238,114,"refuter",{"s":12,"w":700,"c":"review"}],
+    ["text",238,129,"tries to disprove it",{"s":11,"c":"ink2"}],
+    ["arrow",[[264,68],[288,50]],"back"],
+    ["mark","no",302,46],
+    ["text",318,43,"real hole",{"a":"start","w":700,"c":"back"}],
+    ["text",318,58,"fix it",{"a":"start","s":11,"c":"ink2"}],
+    ["arrow",[[264,84],[288,102]],"merge"],
+    ["mark","ok",302,106],
+    ["text",318,103,"no hole",{"a":"start","w":700,"c":"merge"}],
+    ["text",318,118,"disproved",{"a":"start","s":11,"c":"ink2"}],
+    ["card",46,184,"plan","low risk",66],
+    ["arrow",[[84,184],[384,184]],"code",{"lab":"skips the review"}],
+  ],
+  reviewer: [
+    ["group",12,30,112,74,"review","reads only"],
+    ["card",46,64,"plan","task",52],
+    ["file",100,60,"code"],
+    ["arrow",[[128,70],[164,92]],"review"],
+    ["icon","eye",196,104,"review",1],
+    ["arrow",[[226,92],[250,72]],"review"],
+    ["bubble",322,50,"pass: see line 42"],
+    ["mark","ok",384,39,{"on":1}],
+    ["arrow",[[226,116],[266,146]],"review"],
+    ["bubble",326,152,"probably fine",{"strike":1}],
+    ["arrow",[[282,134],[228,104]],"back",{"dash":1}],
+    ["text",276,196,"no line: ask again",{"a":"start","s":11,"c":"back","dot":1}],
+    ["icon","robots",30,194,"build",0.6],
+    ["bubble",120,166,"trust me, it works",{"strike":1}],
+    ["text",120,203,"never sees the chat",{"s":11,"c":"ink2"}],
+  ],
+  decide: [
+    ["group",12,30,134,172,"code","every check"],
+    ["icon","clip",38,66,"code",0.6],
+    ["text",60,70,"tests re-run",{"a":"start","s":11,"c":"ink2"}],
+    ["icon","eye",38,116,"review",0.6],
+    ["text",60,120,"code review",{"a":"start","s":11,"c":"ink2"}],
+    ["icon","shield",38,166,"review",0.6],
+    ["text",60,170,"security",{"a":"start","s":11,"c":"ink2"}],
+    ["arrow",[[150,116],[182,116]],"code"],
+    ["icon","scale",214,116,"code"],
+    ["text",214,160,"plain code",{"s":11,"c":"ink2"}],
+    ["arrow",[[244,106],[282,58]],"merge"],
+    ["arrow",[[244,116],[282,116]],"back",{"dash":1}],
+    ["arrow",[[244,126],[282,174]],"back",{"dash":1}],
+    ["mark","ok",296,56],
+    ["text",312,52,"pass",{"a":"start","w":700,"c":"merge"}],
+    ["text",312,67,"merge it",{"a":"start","s":11,"c":"ink2"}],
+    ["mark","warn",296,116],
+    ["text",312,112,"fix",{"a":"start","w":700,"c":"check"}],
+    ["text",312,127,"2 tries max",{"a":"start","s":11,"c":"ink2"}],
+    ["mark","no",296,176],
+    ["text",312,172,"stuck",{"a":"start","w":700,"c":"back"}],
+    ["text",312,187,"re-card it",{"a":"start","s":11,"c":"ink2"}],
+  ],
+  ci: [
+    ["group",12,48,100,118,"plan","one batch"],
+    ["card",40,72,"plan","",30],
+    ["card",84,72,"plan","",30],
+    ["card",40,108,"plan","",30],
+    ["card",84,108,"plan","",30],
+    ["card",40,144,"plan","",30],
+    ["card",84,144,"plan","",30],
+    ["arrow",[[116,108],[158,108]],"code"],
+    ["icon","clip",190,104,"code",1],
+    ["glyph","test",150,154,"code",0.7],
+    ["glyph","test",170,154,"code",0.7],
+    ["glyph","test",190,154,"code",0.7],
+    ["glyph","test",210,154,"code",0.7],
+    ["glyph","test",230,154,"code",0.7],
+    ["text",190,184,"every test, at once",{"s":11,"c":"ink2"}],
+    ["arrow",[[222,92],[264,68]],"merge"],
+    ["mark","ok",278,64],
+    ["text",292,60,"green",{"a":"start","w":700,"c":"merge"}],
+    ["text",292,75,"merge the batch",{"a":"start","s":11,"c":"ink2"}],
+    ["arrow",[[222,116],[264,140]],"back"],
+    ["mark","no",278,144],
+    ["text",292,140,"red",{"a":"start","w":700,"c":"back"}],
+    ["text",292,155,"find the bad card",{"a":"start","s":11,"c":"ink2"}],
+  ],
+  train: [
+    ["group",12,34,110,82,"plan","batch of up to 6"],
+    ["card",34,55,"plan","",28],
+    ["card",67,55,"plan","",28],
+    ["card",100,55,"plan","",28],
+    ["card",34,95,"plan","",28],
+    ["card",67,95,"plan","",28],
+    ["card",100,95,"plan","",28],
+    ["arrow",[[126,75],[150,75]],"code"],
+    ["icon","train",180,75,"code",0.9],
+    ["arrow",[[208,66],[326,66]],"merge",{"lab":"green: all merge"}],
+    ["icon","branch",358,72,"merge",0.9],
+    ["arrow",[[180,104],[180,136]],"back",{"lab":"red","side":"l"}],
+    ["glyph","split",180,154,"code",1],
+    ["text",80,152,"split to find",{"a":"start","s":11,"c":"ink2","dot":1}],
+    ["text",80,167,"the bad one",{"a":"start","s":11,"c":"ink2"}],
+    ["arrow",[[196,154],[358,154],[358,100]],"merge",{"lab":"re-test, then merge"}],
+    ["arrow",[[192,172],[226,192]],"back",{"dash":1}],
+    ["card",264,196,"back","bad one",60],
+    ["text",304,200,"sent back",{"a":"start","s":11,"c":"back"}],
+  ],
+  main: [
+    ["icon","branch",40,80,"merge",0.9],
+    ["line",[[72,80],[388,80]],"merge",{"w":4}],
+    ["dot",96,80,"merge",6],
+    ["dot",140,80,"merge",6],
+    ["dot",184,80,"merge",6],
+    ["dot",230,80,"merge",6],
+    ["dot",372,80,"merge",6],
+    ["text",230,50,"always works",{"s":13,"w":700,"c":"merge"}],
+    ["card",140,158,"plan","",60],
+    ["mark","ok",170,141,{"on":1}],
+    ["arrow",[[140,137],[140,91]],"merge"],
+    ["card",230,158,"plan","",60],
+    ["mark","ok",260,141,{"on":1}],
+    ["arrow",[[230,137],[230,91]],"merge"],
+    ["text",185,193,"passed every test",{"s":11,"c":"ink2"}],
+    ["card",330,158,"back","",60],
+    ["arrow",[[330,137],[330,116]],"back"],
+    ["mark","no",330,102],
+    ["text",330,193,"failed: never lands",{"s":11,"c":"back"}],
+  ],
+  report: [
+    ["icon","db",24,104,"ink2",0.65],
+    ["text",24,140,"ledger",{"s":11,"c":"ink2"}],
+    ["arrow",[[46,104],[78,104]],"code"],
+    ["icon","gear",100,104,"code",0.7],
+    ["text",100,140,"script counts",{"s":11,"c":"ink2"}],
+    ["arrow",[[122,104],[158,104]],"code"],
+    ["group",164,34,158,160,"learn","daily report"],
+    ["bars",178,132,[[60,"merge","merged"],[18,"back","failed"],[30,"check","stuck"]]],
+    ["glyph","list",192,172,"learn",0.9],
+    ["text",208,176,"what needs you",{"a":"start","s":11}],
+    ["arrow",[[326,90],[346,74]],"code"],
+    ["icon","person",368,60,"ink",0.7],
+    ["text",368,96,"owner",{"s":11,"c":"ink2"}],
+    ["arrow",[[326,128],[346,146]],"code"],
+    ["icon","person",368,160,"ink2",0.7],
+    ["text",368,196,"tech lead",{"s":11,"c":"ink2"}],
+  ],
+  learn: [
+    ["icon","bug",30,78,"check",0.7],
+    ["arrow",[[52,78],[66,78]],"check"],
+    ["card",94,78,"plan","",44],
+    ["mark","ok",116,61,{"on":1}],
+    ["text",70,126,"every 10 cards",{"w":700}],
+    ["text",70,142,"planted bug: caught?",{"s":11,"c":"ink2"}],
+    ["icon","eye",196,78,"review",0.85],
+    ["glyph","star",232,60,"gold",0.8],
+    ["text",205,126,"known answers",{"w":700}],
+    ["text",205,142,"still right?",{"s":11,"c":"ink2"}],
+    ["icon","loop",330,78,"learn",1],
+    ["text",330,126,"every 20 merges",{"w":700}],
+    ["text",330,142,"re-check a sample",{"s":11,"c":"ink2"}],
+    ["glyph","stop",30,176,"back",1],
+    ["text",48,180,"a miss stops the factory",{"a":"start","w":600,"c":"back"}],
+    ["text",232,180,"what failed",{"a":"start","s":11,"c":"ink2"}],
+    ["arrow",[[306,176],[330,176]],"learn"],
+    ["icon","book",352,176,"learn",0.5],
+    ["text",352,204,"lessons",{"s":11,"w":600,"c":"learn"}],
+  ],
+  lessons: [
+    ["card",56,104,"plan","",60],
+    ["mark","no",84,89,{"on":1}],
+    ["text",56,144,"something failed",{"s":11,"c":"ink2"}],
+    ["arrow",[[94,104],[132,104]],"learn"],
+    ["icon","book",160,104,"learn",0.9],
+    ["text",160,146,"write down why",{"s":11,"c":"ink2"}],
+    ["arrow",[[190,92],[226,62]],"plan"],
+    ["arrow",[[190,116],[226,146]],"code"],
+    ["icon","doc",252,56,"plan",0.8],
+    ["icon","clip",252,152,"code",0.8],
+    ["text",282,54,"new rule",{"a":"start","w":700}],
+    ["text",282,70,"in the spec",{"a":"start","s":11,"c":"ink2"}],
+    ["text",282,150,"new check",{"a":"start","w":700}],
+    ["text",282,166,"catches a repeat",{"a":"start","s":11,"c":"ink2"}],
+  ],
+  host: [
+
+    ["icon","laptop",52,104,"ink2",1],
+    ["text",52,146,"your Mac",{"w":700}],
+    ["text",52,162,"stays on",{"s":11,"c":"ink2"}],
+    ["arrow",[[82,104],[146,104]],"build",{"n":1}],
+    ["group",154,40,230,128,"code","tested before any real card"],
+    ["mark","ok",176,68],
+    ["text",194,72,"a bad write is blocked",{"a":"start"}],
+    ["mark","ok",176,104],
+    ["text",194,108,"a builder can save work",{"a":"start"}],
+    ["mark","ok",176,140],
+    ["text",194,144,"reviewers catch known bugs",{"a":"start"}],
+  ],
+  model: [
+    ["icon","robots",32,92,"build",0.75],
+    ["text",32,128,"agents",{"s":11,"c":"ink2"}],
+    ["arrow",[[56,82],[86,62]],"code"],
+    ["arrow",[[56,102],[86,122]],"code"],
+    ["card",122,52,"plan","easy",60],
+    ["card",122,132,"plan","risky",60],
+    ["arrow",[[156,52],[196,52]],"code"],
+    ["icon","chip",214,52,"ink2",0.5],
+    ["text",236,56,"small, cheap model",{"a":"start","s":11,"c":"ink2"}],
+    ["arrow",[[156,132],[184,132]],"code"],
+    ["icon","chip",214,132,"ink2",1],
+    ["text",250,136,"strongest model",{"a":"start","s":11,"c":"ink2"}],
+    ["text",16,170,"weekly limit",{"a":"start","w":700,"c":"ink"}],
+    ["meter",16,180,160,[[0.62,"check","used"],[1,"line"]],0.62],
+    ["glyph","stop",210,188,"back",1],
+    ["text",238,184,"cost check at 10 cards",{"a":"start","s":11}],
+    ["text",238,200,"too costly per card: stop",{"a":"start","s":11,"c":"ink2"}],
+  ],
+  github: [
+
+    ["icon","train",40,76,"code",0.9],
+    ["text",40,116,"train runner",{"s":11,"c":"ink2"}],
+    ["arrow",[[66,76],[156,76]],"build",{"n":1,"lab":"saves a merge"}],
+    ["icon","branch",186,76,"ink2",1],
+    ["text",186,118,"every version",{"w":700}],
+    ["arrow",[[216,76],[302,76]],"code",{"n":2,"lab":"push","dash":1}],
+    ["icon","cloud",334,76,"code",1],
+    ["text",334,118,"GitHub",{"w":700}],
+    ["text",334,134,"off until you turn it on",{"s":11,"c":"ink2"}],
+    ["text",186,134,"on your Mac",{"s":11,"c":"ink2"}],
+    ["arrow",[[186,144],[186,178]],"back",{"n":3}],
+    ["glyph","revert",126,196,"code",1],
+    ["text",142,200,"go back to any of them",{"a":"start","s":11,"c":"ink2"}],
+  ],
+  ledger: [
+    ["text",14,54,"only scripts write it",{"a":"start","dot":1}],
+    ["icon","gear",40,98,"code",0.8],
+    ["mark","ok",58,80,{"on":1}],
+    ["arrow",[[66,98],[140,98]],"merge",{"lab":"writes"}],
+    ["icon","db",170,98,"ink2",1],
+    ["text",170,146,"every card,",{"s":11,"c":"ink2"}],
+    ["text",170,162,"its proof,",{"s":11,"c":"ink2"}],
+    ["text",170,178,"and its verdict",{"s":11,"c":"ink2"}],
+    ["arrow",[[200,90],[306,90]],"code",{"lab":"reads"}],
+    ["icon","robots",334,98,"build",0.8],
+    ["text",334,136,"agents",{"s":11,"c":"ink2"}],
+    ["arrow",[[309,110],[230,110]],"code",{"lab":"can't edit it","side":"b"}],
+    ["mark","no",216,110],
+  ],
 };
 </script>
 <script>
-const ICON = {
-  person: (c) => `<circle cy="-13" r="9" fill="${c}"/><path d="M-17 22c0-14 7-22 17-22s17 8 17 22z" fill="${c}"/>`,
-  robot: (c) => `<path d="M0-16v-6" stroke="${c}" stroke-width="2.5"/><circle cy="-24" r="3" fill="${c}"/><rect x="-17" y="-16" width="34" height="27" rx="8" fill="${c}"/><circle cx="-7" cy="-3" r="3.6" fill="#fff"/><circle cx="7" cy="-3" r="3.6" fill="#fff"/><rect x="-6" y="4" width="12" height="2.6" rx="1.3" fill="#fff"/><path d="M-11 13v8h22v-8" fill="none" stroke="${c}" stroke-width="3"/>`,
-  robots: (c) => `<g transform="translate(-14 5) scale(.7)" opacity=".45">${ICON.robot(c)}</g><g transform="translate(14 5) scale(.7)" opacity=".45">${ICON.robot(c)}</g><g transform="translate(0 -1) scale(.78)">${ICON.robot(c)}</g>`,
-  doc: (c) => `<path d="M-15-21h20l10 10v32h-30z" fill="${c}"/><path d="M5-21v10h10" fill="#fff" opacity=".5"/><path d="M-9-3h18M-9 4h18M-9 11h11" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>`,
-  cards: (c) => `<rect x="-16" y="-15" width="26" height="20" rx="3" fill="${c}" opacity=".35" transform="rotate(-14)"/><rect x="-14" y="-10" width="26" height="20" rx="3" fill="${c}" opacity=".6" transform="rotate(-5)"/><rect x="-11" y="-5" width="26" height="20" rx="3" fill="${c}"/><path d="M-6 2h15M-6 8h10" stroke="#fff" stroke-width="2" stroke-linecap="round"/>`,
-  queue: (c) => `<rect x="-19" y="-17" width="38" height="8" rx="4" fill="${c}"/><rect x="-19" y="-4" width="38" height="8" rx="4" fill="${c}" opacity=".7"/><rect x="-19" y="9" width="38" height="8" rx="4" fill="${c}" opacity=".45"/>`,
-  gear: (c) => `<g fill="${c}">${[0, 45, 90, 135].map((a) => `<rect x="-4" y="-20" width="8" height="40" rx="2" transform="rotate(${a})"/>`).join("")}<circle r="14"/></g><circle r="5.5" fill="#fff"/>`,
-  gauge: (c) => `<path d="M-19 8a19 19 0 0 1 38 0" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round"/><path d="M12-6a19 19 0 0 1 7 14" fill="none" stroke="${C.back}" stroke-width="5" stroke-linecap="round"/><path d="M0 8l9-16" stroke="${C.ink}" stroke-width="3" stroke-linecap="round"/><circle cy="8" r="4" fill="${C.ink}"/>`,
-  clip: (c) => `<rect x="-15" y="-19" width="30" height="39" rx="4" fill="${c}"/><rect x="-7" y="-23" width="14" height="8" rx="2" fill="${C.ink}"/><path d="M-9-6l3 3 5-6M-9 7l3 3 5-6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M3-5h6M3 8h6" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>`,
-  eye: (c) => `<path d="M-22 0c7-10 14-14 22-14s15 4 22 14c-7 10-14 14-22 14s-15-4-22-14z" fill="${c}"/><circle r="7.5" fill="#fff"/><circle r="4" fill="${C.ink}"/>`,
-  scale: (c) => `<path d="M0-20v36M-12 17h24M-17-12h34" stroke="${c}" stroke-width="3" stroke-linecap="round"/><path d="M-24 4l7-16 7 16M10 4l7-16 7 16" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round"/><path d="M-25 4a8 5 0 0 0 16 0zM9 4a8 5 0 0 0 16 0z" fill="${c}"/>`,
-  cloud: (c) => `<path d="M-14 14a10 10 0 0 1-2-20 13 13 0 0 1 25-4 9 9 0 0 1 8 18z" fill="${c}"/><path d="M-6 4l4 4 8-9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`,
-  train: (c) => `<rect x="-21" y="-14" width="28" height="22" rx="5" fill="${c}"/><rect x="5" y="-21" width="15" height="29" rx="3" fill="${c}"/><rect x="-16" y="-9" width="8" height="7" rx="1.5" fill="#fff"/><rect x="-4" y="-9" width="8" height="7" rx="1.5" fill="#fff"/><circle cx="-13" cy="13" r="5" fill="${C.ink}"/><circle cx="1" cy="13" r="5" fill="${C.ink}"/><circle cx="14" cy="13" r="5" fill="${C.ink}"/><path d="M-24 20h48" stroke="${C.ink}" stroke-width="2"/>`,
-  branch: (c) => `<path d="M-9 19v-38M-9 9c0-12 19-6 19-18" fill="none" stroke="${c}" stroke-width="3.5" stroke-linecap="round"/><circle cx="-9" cy="19" r="5.5" fill="${c}"/><circle cx="-9" cy="-19" r="5.5" fill="${c}"/><circle cx="10" cy="-10" r="5.5" fill="${c}"/>`,
-  bug: (c) => `<path d="M-11-2h-9M11-2h9M-11 8h-9M11 8h9M-8 16l-7 6M8 16l7 6M-4-19l-5-5M4-19l5-5" stroke="${c}" stroke-width="2.5" stroke-linecap="round"/><ellipse cy="4" rx="11" ry="15" fill="${c}"/><circle cy="-13" r="7" fill="${c}"/><path d="M0-8v26" stroke="#fff" stroke-width="2"/>`,
-  shield: (c) => `<path d="M0-22l17 7v12c0 12-8 20-17 24-9-4-17-12-17-24v-12z" fill="${c}"/><path d="M-7 1l5 5 9-10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`,
-  chart: (c) => `<path d="M-20 19h40" stroke="${C.ink}" stroke-width="2"/><rect x="-16" y="2" width="8" height="15" rx="2" fill="${c}"/><rect x="-4" y="-8" width="8" height="25" rx="2" fill="${c}"/><rect x="8" y="-17" width="8" height="34" rx="2" fill="${c}"/>`,
-  loop: (c) => `<path d="M-15-5a16 16 0 0 1 28-6M15 5a16 16 0 0 1-28 6" fill="none" stroke="${c}" stroke-width="4.5" stroke-linecap="round"/><path d="M9-19l7 9-11 1zM-9 19l-7-9 11-1z" fill="${c}"/>`,
-  book: (c) => `<path d="M0-12c-6-5-14-6-21-5v32c7-1 15 0 21 5 6-5 14-6 21-5v-32c-7-1-15 0-21 5z" fill="${c}"/><path d="M0-12v32" stroke="#fff" stroke-width="2"/>`,
-  laptop: (c) => `<rect x="-17" y="-17" width="34" height="23" rx="3" fill="${c}"/><rect x="-13" y="-13" width="26" height="15" rx="1.5" fill="#fff" opacity=".85"/><path d="M-23 10h46l-4 7h-38z" fill="${c}"/>`,
-  chip: (c) => `<path d="M-8-14v-6M0-14v-6M8-14v-6M-8 14v6M0 14v6M8 14v6M-14-8h-6M-14 0h-6M-14 8h-6M14-8h6M14 0h6M14 8h6" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/><rect x="-14" y="-14" width="28" height="28" rx="5" fill="${c}"/><rect x="-6" y="-6" width="12" height="12" rx="2" fill="#fff" opacity=".85"/>`,
-  db: (c) => `<path d="M-17-13v26c0 5 8 9 17 9s17-4 17-9v-26" fill="${c}"/><ellipse cy="-13" rx="17" ry="7" fill="${c}"/><ellipse cy="-13" rx="17" ry="7" fill="#fff" opacity=".35"/><path d="M-17 0c0 5 8 9 17 9s17-4 17-9" fill="none" stroke="#fff" stroke-width="2" opacity=".7"/>`,
-};
-const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-// <mini>
-// ---- hover explainers: 400 x 220 mini diagrams drawn from short item lists ----
-// Shared by the page and the scene checker. Needs C, ICON and esc from the page.
-const MW = 400, MH = 220;
-const KINDS = ["person", "AI agent", "plain code, no AI", "AI + code", "document", "the code", "runs on"];
-const GLYPH = {
-  lock: (c) => `<rect x="-8" y="-3" width="16" height="13" rx="2.5" fill="${c}"/><path d="M-5-3v-4a5 5 0 0 1 10 0v4" fill="none" stroke="${c}" stroke-width="2.4"/>`,
-  unlock: (c) => `<rect x="-8" y="-1" width="16" height="13" rx="2.5" fill="${c}"/><path d="M-5-1v-5a5 5 0 0 1 10 0v1" fill="none" stroke="${c}" stroke-width="2.4"/>`,
-  heart: (c) => `<path d="M0 10C-12 2-11-9-5-9c3 0 5 2 5 4 0-2 2-4 5-4 6 0 7 11-5 19z" fill="${c}"/>`,
-  clock: (c) => `<circle r="10" fill="none" stroke="${c}" stroke-width="2.4"/><path d="M0-6V0l4 3" fill="none" stroke="${c}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`,
-  phone: (c) => `<rect x="-7.5" y="-12" width="15" height="24" rx="3.5" fill="${c}"/><rect x="-5.5" y="-9" width="11" height="15" rx="1.5" fill="#fff" opacity=".9"/><circle cy="9" r="1.4" fill="#fff"/>`,
-  power: (c) => `<path d="M-6.5-7a9.5 9.5 0 1 0 13 0" fill="none" stroke="${c}" stroke-width="2.6" stroke-linecap="round"/><path d="M0-11v9" stroke="${c}" stroke-width="2.6" stroke-linecap="round"/>`,
-  folder: (c) => `<path d="M-12-9h8l3 3h13v15h-24z" fill="${c}"/>`,
-  copy: (c) => `<rect x="-11" y="-12" width="15" height="18" rx="2" fill="${c}" opacity=".4"/><rect x="-4" y="-6" width="15" height="18" rx="2" fill="${c}"/>`,
-  chat: (c) => `<path d="M-10-9h20a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-11l-6 5v-5h-3a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2z" fill="${c}"/><circle cx="-5" cy="-1.5" r="1.6" fill="#fff"/><circle cy="-1.5" r="1.6" fill="#fff"/><circle cx="5" cy="-1.5" r="1.6" fill="#fff"/>`,
-  stamp: (c) => `<path d="M-3.5-11h7v7.5c0 1.5 6 2 6 5v2.5h-19v-2.5c0-3 6-3.5 6-5z" fill="${c}"/><rect x="-11" y="6" width="22" height="4.5" rx="1.5" fill="${c}"/>`,
-  search: (c) => `<circle cx="-2.5" cy="-2.5" r="7" fill="none" stroke="${c}" stroke-width="2.6"/><path d="M2.5 2.5l7.5 7.5" stroke="${c}" stroke-width="3" stroke-linecap="round"/>`,
-  key: (c) => `<circle cx="-5" r="5.5" fill="none" stroke="${c}" stroke-width="2.6"/><path d="M.5 0h11M8 0v4M11 0v3" stroke="${c}" stroke-width="2.6" stroke-linecap="round"/>`,
-  coin: (c) => `<circle r="10.5" fill="${c}"/><path d="M3.5-4.5c-1-1.6-6.5-2-6.5 1s6.5 1.5 6.5 4.8-5.5 2.8-6.8.9M0-8v16" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>`,
-  stop: (c) => `<path d="M-5-12h10l7 7v10l-7 7h-10l-7-7v-10z" fill="${c}"/><path d="M-5.5 0h11" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`,
-  flag: (c) => `<path d="M-7-11v23" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/><path d="M-6-11h15l-3.5 5 3.5 5h-15z" fill="${c}"/>`,
-  code: (c) => `<path d="M-5-7l-7 7 7 7M5-7l7 7-7 7" fill="none" stroke="${c}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`,
-  bolt: (c) => `<path d="M2.5-12l-9.5 14h7l-2.5 10 9.5-14h-7z" fill="${c}"/>`,
-  test: (c) => `<path d="M-3.5-11h7M-2.5-11v7l-7.5 13.5c-.8 1.5.2 2.5 1.6 2.5h16.8c1.4 0 2.4-1 1.6-2.5l-7.5-13.5v-7" fill="none" stroke="${c}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M-6.5 3h13l3.5 6.3c.5 1-.1 1.7-1 1.7h-18c-.9 0-1.5-.7-1-1.7z" fill="${c}"/>`,
-  sun: (c) => `<circle r="5" fill="${c}"/><path d="M0-11v3M0 8v3M-11 0h3M8 0h3M-7.8-7.8l2.1 2.1M5.7 5.7l2.1 2.1M-7.8 7.8l2.1-2.1M5.7-5.7l2.1-2.1" stroke="${c}" stroke-width="2.2" stroke-linecap="round"/>`,
-  moon: (c) => `<path d="M4-10a10 10 0 1 0 7 15 8 8 0 0 1-7-15z" fill="${c}"/>`,
-  calendar: (c) => `<rect x="-10.5" y="-8.5" width="21" height="19" rx="3" fill="none" stroke="${c}" stroke-width="2.2"/><path d="M-10.5-2.5h21M-5-11.5v5M5-11.5v5" stroke="${c}" stroke-width="2.2" stroke-linecap="round"/>`,
-  list: (c) => `<path d="M-4-7h14M-4 0h14M-4 7h14" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/><circle cx="-10" cy="-7" r="2" fill="${c}"/><circle cx="-10" r="2" fill="${c}"/><circle cx="-10" cy="7" r="2" fill="${c}"/>`,
-  warn: (c) => `<path d="M0-11l11.5 20h-23z" fill="${c}" stroke="${c}" stroke-width="1.5" stroke-linejoin="round"/><path d="M0-3v5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cy="5.5" r="1.4" fill="#fff"/>`,
-  split: (c) => `<path d="M-11 0h7l7-7h6M-4 0l7 7h6" fill="none" stroke="${c}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M9-10.5l3.5 3.5-3.5 3.5M9 3.5l3.5 3.5-3.5 3.5" fill="none" stroke="${c}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`,
-  revert: (c) => `<path d="M-6-8l-5 5 5 5" fill="none" stroke="${c}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M-10-3h12a7 7 0 0 1 0 14h-6" fill="none" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/>`,
-  star: (c) => `<path d="M0-11l3.2 6.6 7.3 1-5.3 5.1 1.3 7.2L0 5.5l-6.5 3.4 1.3-7.2-5.3-5.1 7.3-1z" fill="${c}"/>`,
-};
-const MARK = {
-  ok: [C.merge, `<path d="M-4.2.2l2.8 2.9 5.6-6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`],
-  no: [C.back, `<path d="M-3.4-3.4l6.8 6.8M3.4-3.4l-6.8 6.8" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>`],
-  wait: [C.code, `<path d="M0-4.5V0l3 2" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`],
-  warn: [C.check, `<path d="M0-4.6v4.4" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cy="3.6" r="1.4" fill="#fff"/>`],
-};
-const textW = (t, s, w) => String(t).length * s * (w >= 600 ? 0.6 : 0.56);
-// Draws a scene and returns its SVG plus the boxes the checker needs.
-function miniBuild(items, pre) {
-  const L = [[], [], [], []], solids = [], segs = [], groups = [], dots = [], texts = [], arrowCols = new Set();
-  const cl = (k) => C[k] || C.ink, put = (n, s) => L[n].push(s);
-  function txt(n, x, y, t, o, i, role) {
-    o = o || {};
-    const s = o.s || 12, w = o.w || 500, a = o.a || "middle", wd = textW(t, s, w);
-    const x0 = a === "start" ? x : a === "end" ? x - wd : x - wd / 2;
-    let b = [x0, y - s * 0.82, wd, s * 1.02];
-    if (o.dot) { put(n, `<circle cx="${x0 - 7}" cy="${y - s * 0.32}" r="3.5" fill="${C.gold}"/>`); b = [x0 - 11, b[1], wd + 11, b[3]]; }
-    put(n, `<text x="${x}" y="${y}" font-size="${s}" font-weight="${w}" fill="${cl(o.c || "ink")}" text-anchor="${a}">${esc(String(t))}</text>`);
-    solids.push({ b, kind: role, i, t: String(t) });
-    texts.push({ t: String(t), s, i, role });
+const $ = (id) => document.getElementById(id), svg = $("svg"), stage = $("stage"), room = $("room"), panel = $("panel");
+const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+const line = (name, x, y, s, c, w = 2) => `<g transform="translate(${x} ${y}) scale(${s / 24})" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" style="color:${c}">${ICON[name]}</g>`;
+const V = (k) => `var(--${k})`;
+const text = (x, y, t, o = {}) => `<text x="${x}" y="${y}" font-size="${o.s || 14}" font-weight="${o.w || 400}" fill="${o.c || V("text")}"${o.a ? ` text-anchor="${o.a}"` : ""}>${esc(t)}</text>`;
+const pen = document.createElement("canvas").getContext("2d");
+const wide = (t, s, w = 400) => { pen.font = `${w} ${s}px system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif`; return pen.measureText(t).width; };
+/* a line through the points, with round corners */
+function path(p, r = 10) {
+  let d = `M${p[0].join(" ")}`;
+  for (let i = 1; i < p.length - 1; i++) {
+    const [a, b, c] = [p[i - 1], p[i], p[i + 1]], la = Math.hypot(b[0] - a[0], b[1] - a[1]), lc = Math.hypot(c[0] - b[0], c[1] - b[1]), q = Math.min(r, la / 2, lc / 2);
+    d += `L${b[0] - ((b[0] - a[0]) / la) * q} ${b[1] - ((b[1] - a[1]) / la) * q}Q${b.join(" ")} ${b[0] + ((c[0] - b[0]) / lc) * q} ${b[1] + ((c[1] - b[1]) / lc) * q}`;
   }
-  items.forEach((it, i) => {
+  return d + `L${p[p.length - 1].join(" ")}`;
+}
+const heads = (pre, keys) => `<defs>${keys.map((k) => `<marker id="${pre}-${k}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1L9 5L1 9z" fill="${V(k)}" stroke="${V(k)}" stroke-linejoin="round"/></marker>`).join("")}</defs>`;
+const WASH = new Set(["user", "robot", "doc", "layers", "gear", "bug", "shieldok", "eye", "flask", "train", "book", "laptop", "cpu", "db", "wrench", "cloud"]);
+const mix = (c, part, on) => `color-mix(in srgb, ${V(c)} ${part}%, ${V(on)})`;
+const symbol = (name, x, y, s, c, on = "page", w = 1.4) => line(name, x, y, s, V(c), w).replace('fill="none"', `fill="${WASH.has(name) ? mix(c, 15, on) : "none"}"`);
+/* a line too long for its place goes on two lines, as even as they can be */
+function wrap(t, room) {
+  if (wide(t, TAG) <= room) return [t];
+  const words = t.split(" "), cut = (i) => [words.slice(0, i).join(" "), words.slice(i).join(" ")].map((l) => l.replace(/^· | ·$/g, ""));
+  return words.slice(1).map((_, i) => cut(i + 1)).map((l) => [l, Math.max(...l.map((x) => wide(x, TAG)))]).reduce((a, b) => (b[1] < a[1] ? b : a))[0];
+}
+/* the words of a part: [x, y, words, anchor, kind] */
+const said = {};
+for (const [id, p] of Object.entries(PARTS)) {
+  const b = p.at === "b", side = p.at === "l" ? -1 : 1, x = b ? p.x : p.x + side * (HALF + 13), a = b ? "middle" : p.at === "l" ? "end" : "start";
+  const tag = wrap(p.t, b ? 176 : id === "attacker" ? 100 : id === "ci" || id === "report" ? 130 : 380), extra = tag.length - 1 + (p.lock || []).length;
+  let y = b ? p.y + HALF + 29 : p.y - 3 - extra * 12;
+  const L = [[x, y, p.n, a, "name"]];
+  for (const t of tag) L.push([x, (y += 24), t, a, "tag"]);
+  for (const t of p.lock || []) L.push([x, (y += 25), t, a, "lock"]);
+  said[id] = L;
+}
+const low = (id) => said[id].at(-1)[1] + 14;
+/* ---------- the whole drawing ---------- */
+function draw() {
+  let s = heads("m", ["plan", "build", "check", "review", "merge", "learn", "back"]);
+  s += `<path d="M${X(0) - 24} ${LINE}H${X(12) + 24}" stroke="${V("hair")}" stroke-width="1.5"/>`;
+  const list = ARROWS(low), up = [[X(5), 176], [X(5), TOP + 33]]; // 24 also goes to the tech lead
+  for (const [n, a, b, c, t, p, [x, y, side]] of list) {
+    s += `<g class="edge" data-n="${n}" data-f="${a}" data-t="${b}"${n === 24 ? ' data-u="techlead"' : ""}>`;
+    for (const q of n === 24 ? [p, up] : [p]) s += `<path d="${path(q, 14)}" fill="none" stroke="${V(c)}" stroke-width="2"${c === "back" || side === "i" ? ' stroke-dasharray="8 6"' : ""} marker-end="url(#m-${c})"/>`;
+    if (n === 24) s += `<circle cx="${up[0][0]}" cy="${up[0][1]}" r="4.5" fill="${V(c)}"/>`;
+    if (side === "i") s += `<rect x="${x - 20}" y="${y - 12}" width="${wide(t, MOVE) + 52}" height="24" fill="${V("page")}"/>`;
+    const o = side === "a" ? [x, y - 22, "middle"] : side === "l" ? [x - 21, y + 6, "end"] : [x + 21, y + 6, ""];
+    s += `<circle cx="${x}" cy="${y}" r="12.5" fill="${V(c)}"/>${text(x, y + 5, n, { s: 14, w: 700, a: "middle", c: "#fff" })}${text(o[0], o[1], t, { s: MOVE, c: V("text-2"), a: o[2] })}</g>`;
+  }
+  for (const [id, p] of Object.entries(PARTS)) {
+    const L = said[id], z = 46, at = [p.x - z / 2, p.y - z / 2];
+    const ws = L.map(([, , t, , k]) => wide(t, k === "name" ? NAME : TAG, k === "name" ? 600 : 400) + (k === "lock" ? 21 : 0)), w = Math.max(...ws), x0 = { middle: L[0][0] - w / 2, end: L[0][0] - w, start: L[0][0] }[L[0][3]];
+    s += `<g class="part" data-id="${id}" tabindex="0" role="button" aria-label="${esc(p.n)}"><rect class="hit" x="${x0 - 6}" y="${L[0][1] - 22}" width="${w + 12}" height="${L.at(-1)[1] - L[0][1] + 32}" fill="transparent"/><rect class="spot" x="${p.x - HALF}" y="${p.y - HALF}" width="${HALF * 2}" height="${HALF * 2}" fill="transparent"/><g class="ico">`;
+    if (p.many) s += [-1, 1].map((d) => `<g opacity=".45">${symbol(p.i, p.x + d * 16 - 17, p.y - 18, 34, p.c)}</g>`).join("");
+    s += `${symbol(p.i, ...at, z, p.c)}</g>`;
+    L.forEach(([x, y, t, a, k], i) => {
+      if (k === "lock") { const l = a === "middle" ? x - ws[i] / 2 : a === "end" ? x - ws[i] : x; s += line("lock", l, y - 13.5, 15, V("gold"), 2.5) + text(l + 21, y, t, { s: TAG, c: V("text-2") }); }
+      else s += text(x, y, t, { s: k === "name" ? NAME : TAG, w: k === "name" ? 600 : 400, a, c: V(k === "name" ? "text" : "text-2") });
+    });
+    s += `<circle class="ring" cx="${p.x}" cy="${p.y}" r="${HALF + 6}"/></g>`;
+  }
+  svg.innerHTML = s;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+}
+/* ---------- the picture of a part ---------- */
+const PIC = { person: "user", robot: "robot", robots: "robot", doc: "doc", cards: "layers", queue: "list", gear: "gear", gauge: "gauge", clip: "checklist", eye: "eye", scale: "scale", cloud: "cloud", train: "train", branch: "branch", bug: "bug", shield: "shieldok", chart: "chart", loop: "retry", book: "book", laptop: "laptop", chip: "cpu", db: "db",
+  lock: "lock", unlock: "unlock", heart: "heart", clock: "clock", phone: "phone", power: "power", stamp: "pen", stop: "hand", flag: "flag", code: "code", test: "flask", sun: "sun", moon: "moon", list: "list", split: "split", star: "star", revert: "retry" };
+const ROLE = { plan: "plan", build: "build", check: "check", review: "review", merge: "merge", learn: "learn", back: "back", gold: "gold", ink: "ink", ink2: "code", code: "code" };
+const hue = { ...ROLE, ink2: "text-2", code: "text-2" };
+const ink = (c) => V({ merge: "green-ink", back: "red-ink", check: "orange-ink", gold: "orange-ink", ink2: "text-2", code: "text-2" }[c] || "text");
+const flow = (c) => ({ ink: "text-3", ink2: "text-3", code: "text-3", line: "text-3" }[c] || ROLE[c] || "build");
+function picture(items) {
+  const under = [], lines = [], things = [], over = [];
+  const size = (s) => (s === 11 ? 11.5 : s === 12 || !s ? 12.5 : s);
+  const words = (to, x, y, t, o = {}) => {
+    const s = size(o.s), w = o.w || 400, x0 = o.a === "start" ? x : x - wide(t, s, w) / 2;
+    if (o.dot) to.push(line("lock", x0 - 16, y - 10.5, 12, V("text-2"), 2.4));
+    to.push(text(x, y, t, { s, w: w > 500 ? 600 : 400, a: o.a || "middle", c: ink(o.c) }));
+  };
+  for (const it of items) {
     const k = it[0];
-    if (k === "icon") {
-      const [, name, x, y, c, s = 1] = it;
-      put(2, `<g transform="translate(${x} ${y}) scale(${s})">${ICON[name](cl(c))}</g>`);
-      solids.push({ b: [x - 26 * s, y - 26 * s, 52 * s, 52 * s], kind: "icon", i, t: name });
-    } else if (k === "glyph") {
-      const [, name, x, y, c, s = 1] = it;
-      put(2, `<g transform="translate(${x} ${y}) scale(${s})">${GLYPH[name](cl(c))}</g>`);
-      solids.push({ b: [x - 12 * s, y - 12 * s, 24 * s, 24 * s], kind: "glyph", i, t: name });
-    } else if (k === "mark") {
-      const [, m, x, y, o = {}] = it, [c, d] = MARK[m];
-      put(2, `<g transform="translate(${x} ${y})"><circle r="9" fill="${c}"/>${d}</g>`);
-      solids.push({ b: [x - 9.5, y - 9.5, 19, 19], kind: "mark", i, on: !!o.on, t: m });
-    } else if (k === "card") {
-      const [, x, y, c, t = "", w = 60] = it;
-      put(2, `<rect x="${x - w / 2}" y="${y - 17}" width="${w}" height="34" rx="6" fill="${cl(c)}"/>` + (t
-        ? `<text x="${x}" y="${y + 4}" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">${esc(String(t))}</text>`
-        : `<path d="M${x - w / 2 + 10} ${y - 4}h${w - 20}M${x - w / 2 + 10} ${y + 5}h${Math.round((w - 20) * 0.6)}" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>`));
-      solids.push({ b: [x - w / 2, y - 17, w, 34], kind: "card", i, t: String(t) });
-      if (t) texts.push({ t: String(t), s: 11, i, role: "card", fit: w - 10 });
-    } else if (k === "file") {
-      const [, x, y, name = ""] = it;
-      put(2, `<g transform="translate(${x} ${y})"><path d="M-9-12h11l7 7v17h-18z" fill="#fff" stroke="${C.code}" stroke-width="1.6" stroke-linejoin="round"/><path d="M2-12v7h7" fill="none" stroke="${C.code}" stroke-width="1.6" stroke-linejoin="round"/><path d="M-5 0h10M-5 5h7" stroke="${C.line}" stroke-width="1.6" stroke-linecap="round"/></g>`);
-      solids.push({ b: [x - 10, y - 13, 20, 26], kind: "file", i, t: name });
-      if (name) txt(2, x, y + 26, name, { s: 11, c: "ink2" }, i, "fname");
-    } else if (k === "text") {
-      txt(2, it[1], it[2], it[3], it[4], i, "text");
-    } else if (k === "arrow" || k === "line") {
-      const [, pts, c, o = {}] = it, arrow = k === "arrow";
-      if (arrow) arrowCols.add(c);
-      put(1, `<path d="M${pts.map((p) => p.join(" ")).join("L")}" fill="none" stroke="${cl(c)}" stroke-width="${o.w || 2}"${o.dash ? ' stroke-dasharray="6 4"' : ""} stroke-linecap="round" stroke-linejoin="round"${arrow ? ` marker-end="url(#${pre}-m-${c})"` : ""}/>`);
-      for (let j = 0; j + 1 < pts.length; j++) segs.push({ a: pts[j], b: pts[j + 1], i, arrow });
-      if (arrow && (o.n != null || o.lab)) {
-        let at = o.at;
-        if (!at) {
-          let best = -1;
-          for (let j = 0; j + 1 < pts.length; j++) {
-            const a = pts[j], b = pts[j + 1], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
-            if (d > best) { best = d; at = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }
-          }
-        }
-        const r = o.n != null ? 13 : 7;
-        if (o.n != null) {
-          put(3, `<circle cx="${at[0]}" cy="${at[1]}" r="8" fill="${cl(c)}"/><text x="${at[0]}" y="${at[1] + 3.5}" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">${o.n}</text>`);
-          solids.push({ b: [at[0] - 8.5, at[1] - 8.5, 17, 17], kind: "badge", i, t: String(o.n) });
-        }
-        if (o.lab) {
-          const sd = o.side || "a";
-          const p = sd === "a" ? [at[0], at[1] - r, "middle"] : sd === "b" ? [at[0], at[1] + r + 8, "middle"] : sd === "r" ? [at[0] + r, at[1] + 4, "start"] : [at[0] - r, at[1] + 4, "end"];
-          txt(3, p[0], p[1], o.lab, { s: 11, c: "ink2", a: p[2] }, i, "label");
-        }
-      }
-    } else if (k === "dot") {
-      const [, x, y, c, r = 5] = it;
-      put(2, `<circle cx="${x}" cy="${y}" r="${r}" fill="${cl(c)}"/>`);
-      dots.push({ b: [x - r, y - r, 2 * r, 2 * r], i });
-    } else if (k === "group") {
-      const [, x, y, w, h, c, label] = it;
-      put(0, `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="none" stroke="${cl(c)}" stroke-width="1.5" stroke-dasharray="5 4"/>`);
-      groups.push({ r: [x, y, w, h], i });
-      if (label) txt(0, x + 10, y - 6, label, { s: 11, w: 700, a: "start", c }, i, "glabel");
-    } else if (k === "meter") {
-      const [, x, y, w, stops, needle] = it;
-      let f0 = 0;
-      stops.forEach(([f1, c, lab, tick]) => {
-        const x0 = x + f0 * w, x1 = x + f1 * w;
-        put(2, `<rect x="${x0}" y="${y}" width="${x1 - x0}" height="12" fill="${cl(c)}"/>`);
-        if (lab) txt(2, (x0 + x1) / 2, y + 27, lab, { s: 11, w: 600, c }, i, "mlabel");
-        if (tick) txt(2, x1, y - 6, tick, { s: 11, c: "ink2" }, i, "mtick");
-        f0 = f1;
-      });
-      solids.push({ b: [x, y, w, 12], kind: "meter", i, grp: i + "m" });
-      if (needle != null) {
-        const nx = x + needle * w;
-        put(2, `<path d="M${nx} ${y - 2}v16" stroke="${C.ink}" stroke-width="2.5" stroke-linecap="round"/><path d="M${nx - 5} ${y - 9}h10l-5 6z" fill="${C.ink}"/>`);
-        solids.push({ b: [nx - 5.5, y - 9.5, 11, 24], kind: "needle", i, grp: i + "m" });
-      }
-    } else if (k === "bubble") {
-      const [, x, y, t, o = {}] = it, w = textW(t, 11.5, 500) + 18, h = 24;
-      put(2, `<path d="M${x - w / 2 + 10} ${y + h / 2 - 1}l1 8 8-8z" fill="#E9E9EE"/><rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="9" fill="#E9E9EE"/><text x="${x}" y="${y + 4}" font-size="11.5" font-weight="500" fill="${C.ink}" text-anchor="middle">${esc(String(t))}</text>` + (o.strike ? `<path d="M${x - w / 2 - 2} ${y + h / 2 + 1}L${x + w / 2 + 2} ${y - h / 2 - 1}" stroke="${C.back}" stroke-width="2.4" stroke-linecap="round"/>` : ""));
-      solids.push({ b: [x - w / 2 - 3, y - h / 2 - 2, w + 6, h + 9], kind: "bubble", i, t: String(t) });
-      texts.push({ t: String(t), s: 11.5, i, role: "bubble" });
-    } else if (k === "bars") {
-      const [, x, y, data] = it, gap = 52;
-      data.forEach(([h, c, lab, val], j) => {
-        const cx = x + 13 + j * gap;
-        put(2, `<rect x="${cx - 11}" y="${y - h}" width="22" height="${h}" rx="3" fill="${cl(c)}"/>`);
-        solids.push({ b: [cx - 11, y - h, 22, h], kind: "bar", i, grp: i + "b" });
-        if (lab) txt(2, cx, y + 15, lab, { s: 11, c: "ink2" }, i, "blabel");
-        if (val != null) txt(2, cx, y - h - 5, String(val), { s: 11, w: 700, c }, i, "bval");
-      });
-      const aw = (data.length - 1) * gap + 26;
-      put(2, `<path d="M${x} ${y + 0.75}h${aw}" stroke="${C.ink}" stroke-width="1.5"/>`);
-      solids.push({ b: [x, y - 0.5, aw, 2.5], kind: "axis", i, grp: i + "b" });
-    } else throw new Error(`item ${i}: unknown item kind "${k}"`);
-  });
-  const defs = [...arrowCols].map((k) => `<marker id="${pre}-m-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="${cl(k)}"/></marker>`).join("");
-  return { svg: `<svg class="pic" viewBox="0 0 ${MW} ${MH}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>${defs}</defs>${L.map((l) => l.join("")).join("")}</svg>`, solids, segs, groups, dots, texts };
-}
-// The card's inside: the part's own icon, name and kind, the picture, one sentence.
-// Hover card: the part's icon and picture, then a short paragraph: why it is needed, where the idea comes from, and what breaks without it.
-const WHY = {
-  "owner":"Only a person can decide what is worth building and say \"yes, this is right\" on a real phone. Anthropic and OpenAI both keep a human at the key decision points. Without one, the factory happily builds the wrong thing, fast.",
-  "techlead":"Someone has to own the machine: approve big calls and free stuck work. OpenAI's harness write-up puts it simply: humans steer, agents do the work. Without one, a single stuck card or bad call quietly blocks everything.",
-  "spec":"One short page that says what to build and how we will know it is done. Anthropic's long-running agent harness starts from a written feature list for the same reason. Without it, agents guess what you meant and call half-done work finished.",
-  "planner":"Breaks the goal into small cards a builder can finish in one go. Anthropic found agents fail when they try to build everything at once. Without it, builders take on huge jobs, run out of room and leave things half-done.",
-  "critic":"Checks the plan before any code is written. This is Anthropic's evaluator-optimizer pattern: one AI makes, another checks. Without it, a missing step or a loop in the plan wastes a whole build before anyone notices.",
-  "cards":"Each card is one small, testable job with the files it may touch. Small, clear jobs are what both Anthropic and OpenAI found agents do well. Without cards, work overlaps, nobody knows what is done, and nothing can be retried.",
-  "queue":"Holds a card until everything it depends on has merged, the way build tools like Make run steps in order. Without it, a builder starts on top of code that does not exist yet, and fails or builds on the wrong version.",
-  "governor":"Reads the weekly usage before each wave and slows or stops the factory, like the stop-the-line cord in Toyota plants. Without it, one run can burn the whole week's limit and leave nothing for the rest of the week.",
-  "wave":"Picks cards that touch different files, so two builders never edit the same file at once. Anthropic's Claude Code tips give parallel agents separate copies of the code for this reason. Without it, builders overwrite each other's work.",
-  "lead":"Hands one card to each builder and waits; it never writes code itself. This is Anthropic's orchestrator-workers pattern. Without a lead that stays out of the code, it fills its memory with details and loses track of the plan.",
-  "builders":"Each builder does one card in its own copy of the code and must pass its tests to finish. Anthropic's harness has agents finish one feature at a time and leave things clean. Without this, agents say \"done\" when the code doesn't run.",
-  "attacker":"Writes extra tests whose only job is to break the new code. This is red-teaming, which Anthropic and OpenAI both use before a release. Without it, builders test only the happy path, and bugs a real user hits in minutes ship as passed.",
-  "gate":"Plain code that runs the tests itself and never takes an AI's word that they passed. OpenAI's harness leans on checks the code enforces, not on promises. Without it, an agent that says \"all tests pass\" gets merged even when they fail.",
-  "security":"Only risky cards get a security review, and a refuter tries to disprove each finding so false alarms drop out. Anthropic ships a security review for Claude Code. Without it, a leaked key or an open door to user data can ship unnoticed.",
-  "reviewer":"Reads only the code and the card, with a fresh mind, and must point to a real line. Anthropic suggests having a second Claude check the first one's work. Without it, the mistakes a builder can't see in its own work go straight in.",
-  "decide":"Plain code reads every check and gives one answer: pass, fix (two tries at most) or stuck. A rule in code can't be talked around. Without it, an AI could argue a failing card into passing, or keep fixing the same card forever.",
-  "ci":"Runs every test on the whole batch together, in the cloud. Two cards that each pass alone can still break each other. Without it, those clashes slip into the shared code and surface later, when they are much harder to trace.",
-  "train":"Merges passed cards in small batches and, if a batch fails, finds the bad card. This is a merge queue, as used at GitHub and Uber. Without it, one bad card breaks the shared code and blocks every builder at once.",
-  "main":"The shared code that always works, because only fully tested cards get in. This is the \"not rocket science\" rule behind Rust's bors bot: keep main passing. Without it, every new card starts on broken code and errors pile up.",
-  "report":"A plain daily script counts cards and usage and says who needs to act. Without it, stuck work and a fast-burning budget stay hidden until it is too late to fix them cheaply.",
-  "learn":"Checks the checkers with planted bugs and known answers, like the mutation testing Google uses. Without it, a test that quietly stopped catching anything keeps saying \"pass\", and you trust broken code.",
-  "lessons":"Every failure becomes a written lesson, then a rule and a check. This is the heart of compound engineering (from Every): each mistake makes the next build easier. Without it, the factory makes the same mistake again and again.",
-  "host":"An always-on computer runs the factory in shifts, after a dummy run proves it works. Anthropic's long-running agent work shows agents need a stable place to keep going. Without it, a laptop going to sleep kills a build halfway.",
-  "model":"A cheap model for easy cards, the strongest one for risky cards. Anthropic calls this routing. Without it, you either pay top price for simple work or trust a weak model with code that can hurt users.",
-  "github":"Holds the one true copy of the code and runs the tests on every batch before it can merge. Without it, there is no history to roll back to and no way to stop a bad change before it spreads.",
-  "ledger":"The factory's notebook of every card, proof and verdict; only scripts write it. Anthropic's long-running harness keeps progress in files, not in chat memory. Without it, after a crash or a new session nobody knows what was done or proven."
-};
-function tipHTML(n, sc, pre) {
-  return `<div class="hd"><svg viewBox="-28 -28 56 56" aria-hidden="true">${ICON[n.icon](n.col)}</svg><span class="tt">${esc(n.label)}</span><span class="kd" style="color:${n.col}">${esc(sc.kind)}</span></div>${miniBuild(sc.items, pre).svg}<p class="say">${esc(WHY[n.id] || sc.say)}</p>`;
-}
-const TIP_CSS = `.tip{width:424px;box-sizing:border-box;padding:12px 12px 10px;background:#fff;border:1px solid #E5E5EA;border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.12);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Helvetica Neue",Arial,sans-serif}
-.tip text{font-family:inherit}
-.tip .hd{display:flex;align-items:center;gap:8px;margin:0 0 6px}
-.tip .hd svg{width:26px;height:26px;flex:none}
-.tip .tt{font-size:15px;font-weight:700;color:#1D1D1F}
-.tip .kd{margin-left:auto;font-size:11px;font-weight:600;background:#F2F2F7;border-radius:10px;padding:2px 8px;white-space:nowrap}
-.tip .pic{display:block;width:400px;height:220px}
-.tip .say{font-size:13px;line-height:1.4;color:#3A3A3C;margin:6px 2px 0}
-#tip{position:fixed;left:0;top:0;z-index:5;pointer-events:none;opacity:0;transition:opacity .12s}
-#tip.on{opacity:1}
-@media (max-width:520px){.tip{width:calc(100vw - 16px)}.tip .pic{width:100%;height:auto}}`;
-// </mini>
-const svg = document.getElementById("svg");
-let out = `<defs>${Object.entries(C).map(([k, c]) => `<marker id="m-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker>`).join("")}</defs>`;
-out += `<g id="world"><path d="M40 950H${W - 40}" stroke="${C.line}" stroke-width="1.5"/>`;
-// legend
-const lg = [[1640, "robot", C.build, "AI agent"], [1760, "gear", C.code, "plain code, no AI"]];
-for (const [x, ic, c, t] of lg) out += `<g transform="translate(${x} 56) scale(.5)">${ICON[ic](c)}</g><text x="${x + 18}" y="60" font-size="12" fill="${C.ink2}">${t}</text>`;
-out += `<path d="M1920 56h34" stroke="${C.ink2}" stroke-width="2" marker-end="url(#m-ink2)"/><text x="1962" y="60" font-size="12" fill="${C.ink2}">main path</text>`;
-out += `<path d="M2050 56h34" stroke="${C.back}" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#m-back)"/><text x="2092" y="60" font-size="12" fill="${C.ink2}">goes back</text>`;
-out += `<circle cx="2186" cy="56" r="4" fill="${C.gold}"/><text x="2196" y="60" font-size="12" fill="${C.ink2}">harness: the rig around each agent (prompt, allowed commands, hooks, checks)</text>`;
-const T = texts();
-for (const e of E) {
-  const p = edgePts(e), c = C[e.key], back = e.key === "back";
-  out += `<g class="edge" data-f="${e.from}" data-t="${e.to}"><path d="M${p.map((q) => q.join(" ")).join("L")}" fill="none" stroke="${c}" stroke-width="2"${back ? ' stroke-dasharray="7 5"' : ""} marker-end="url(#m-${e.key})"/>`;
-  if (!e.lab) { const [jx, jy] = p[p.length - 2]; out += `<circle cx="${jx}" cy="${jy}" r="4" fill="${c}"/></g>`; continue; }
-  const [lx, ly] = e.lab, lt = T.find((t) => t.edge === e.n);
-  out += `<circle cx="${lx}" cy="${ly}" r="9.5" fill="${c}"/><text x="${lx}" y="${ly + 3.6}" font-size="10.5" font-weight="700" fill="#fff" text-anchor="middle">${e.n}</text>`;
-  out += `<text x="${lt.x}" y="${lt.y}" font-size="11" font-weight="500" fill="${lt.c}" text-anchor="${lt.a}">${esc(lt.t)}</text></g>`;
-}
-for (const n of N) {
-  out += `<g class="node" data-id="${n.id}"><circle cx="${n.x}" cy="${n.y}" r="30" fill="transparent"/><g transform="translate(${n.x} ${n.y})">${ICON[n.icon](n.col)}</g>`;
-  for (const t of T.filter((t) => t.node === n.id)) {
-    if (t.badge) out += `<circle cx="${t.x - 7}" cy="${t.y - 4}" r="3.5" fill="${C.gold}"/>`;
-    out += `<text x="${t.x}" y="${t.y}" font-size="${t.s}" font-weight="${t.w}" fill="${t.c}">${esc(t.t)}</text>`;
+    if (k === "icon") { const [, n, x, y, c, s = 1] = it, z = 40 * s, q = ROLE[c] || "code"; things.push((n === "robots" ? [-1, 1].map((d) => `<g opacity=".45">${symbol("robot", x + d * 12 * s - z * 0.35, y - z * 0.39, z * 0.7, q, "surface")}</g>`).join("") : "") + symbol(PIC[n], x - z / 2, y - z / 2, z, q, "surface", s < 0.8 ? 1.7 : 1.45)); }
+    else if (k === "glyph") { const [, n, x, y, c, s = 1] = it, z = 21 * s; things.push(line(PIC[n], x - z / 2, y - z / 2, z, hue[c] ? V(hue[c]) : V("text-2"), 1.8)); }
+    else if (k === "mark") { const [, m, x, y] = it, [n, c] = { ok: ["check", "green"], no: ["x", "red"], wait: ["clock", "text-3"], warn: ["retry", "orange"] }[m]; things.push(`<circle cx="${x}" cy="${y}" r="9" fill="${V(c)}"/>${line(n, x - 5.5, y - 5.5, 11, "#fff", 3.4)}`); }
+    else if (k === "card") {
+      const [, x, y, c, t = "", w = 60] = it, q = ROLE[c] || "build", [f, i] = c === "code" ? [V("fill-2"), V("text")] : [mix(q, 13, "surface"), mix(q, 62, "text")];
+      things.push(`<rect x="${x - w / 2}" y="${y - 17}" width="${w}" height="34" rx="8" fill="${f}"/>` + (t ? text(x, y + 4, t, { s: 11.5, w: 600, a: "middle", c: i }) : `<path d="M${x - w / 2 + 9} ${y - 4}h${w - 18}M${x - w / 2 + 9} ${y + 5}h${Math.round((w - 18) * 0.6)}" stroke="${i}" stroke-width="2.4" stroke-linecap="round" opacity=".75"/>`));
+    }
+    else if (k === "file") things.push(`<rect x="${it[1] - 13}" y="${it[2] - 14}" width="26" height="28" fill="${V("surface")}" opacity="0"/>${line("doc", it[1] - 13, it[2] - 13, 26, V("text-2"), 1.8)}`);
+    else if (k === "text") words(things, it[1], it[2], it[3], it[4]);
+    else if (k === "arrow" || k === "line") {
+      const [, p, c, o = {}] = it, f = flow(c);
+      lines.push(`<path d="${path(p, 8)}" fill="none" stroke="${V(f)}" stroke-width="${o.w || 2}"${o.dash ? ' stroke-dasharray="6 4"' : ""} stroke-linecap="round"${k === "arrow" ? ` marker-end="url(#p-${f})"` : ""}/>`);
+      if (o.n == null && !o.lab) continue;
+      let at = null, best = -1;
+      for (let j = 0; j + 1 < p.length; j++) { const [a, b] = [p[j], p[j + 1]], d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d > best) { best = d; at = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; } }
+      const r = o.n != null ? 14 : 7;
+      if (o.n != null) over.push(`<circle cx="${at[0]}" cy="${at[1]}" r="8.5" fill="${V(f === "text-3" ? "text-2" : f)}"/>${text(at[0], at[1] + 3.6, o.n, { s: 10.5, w: 700, a: "middle", c: f === "text-3" ? V("surface") : "#fff" })}`);
+      if (o.lab) { const q = { b: [at[0], at[1] + r + 9, "middle"], r: [at[0] + r, at[1] + 4, "start"], l: [at[0] - r, at[1] + 4, "end"] }[o.side] || [at[0], at[1] - r, "middle"]; over.push(text(q[0], q[1], o.lab, { s: 11.5, a: q[2], c: V("text-2") })); }
+    }
+    else if (k === "dot") things.push(`<circle cx="${it[1]}" cy="${it[2]}" r="${it[4] || 5}" fill="${V(hue[it[3]] || "build")}"/>`);
+    else if (k === "group") { const [, x, y, w, h, , t] = it; under.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="${V("fill")}"/>`); if (t) under.push(text(x + 2, y - 7, t, { s: 11.5, w: 600, c: V("text-2") })); }
+    else if (k === "meter") {
+      const [, x, y, w, stops, needle] = it; let f0 = 0;
+      const col = { merge: "merge", gold: "yellow", check: "orange", back: "back", line: "fill-2" };
+      things.push(`<clipPath id="pm${needle * 100}"><rect x="${x}" y="${y}" width="${w}" height="12" rx="6"/></clipPath><g clip-path="url(#pm${needle * 100})">` + stops.map(([f1, c]) => { const r = `<rect x="${x + f0 * w}" y="${y}" width="${(f1 - f0) * w}" height="12" fill="${V(col[c])}"/>`; f0 = f1; return r; }).join("") + "</g>");
+      f0 = 0;
+      for (const [f1, , t, tick] of stops) { if (t) things.push(text(x + ((f0 + f1) / 2) * w, y + 28, t, { s: 11.5, a: "middle", c: V("text-2") })); if (tick) things.push(text(x + f1 * w, y - 6, tick, { s: 11.5, w: 600, a: "middle" })); f0 = f1; }
+      if (needle != null) { const nx = x + needle * w; things.push(`<path d="M${nx} ${y - 3}v18" stroke="${V("surface")}" stroke-width="6"/><path d="M${nx} ${y - 3}v18" stroke="${V("text")}" stroke-width="2.6" stroke-linecap="round"/>`); }
+    }
+    else if (k === "bubble") { const [, x, y, t, o = {}] = it, w = wide(t, 12) + 20; things.push(`<rect x="${x - w / 2}" y="${y - 13}" width="${w}" height="26" rx="13" fill="${V("fill-2")}"/>${text(x, y + 4.2, t, { s: 12, a: "middle" })}` + (o.strike ? `<path d="M${x - w / 2 + 8} ${y}H${x + w / 2 - 8}" stroke="${V("red")}" stroke-width="2" stroke-linecap="round"/>` : "")); }
+    else if (k === "bars") { const [, x, y, data] = it; data.forEach(([h, c, t], j) => { const cx = x + 13 + j * 52; things.push(`<rect x="${cx - 11}" y="${y - h}" width="22" height="${h}" rx="4" fill="${V(hue[c])}"/>${text(cx, y + 15, t, { s: 11.5, a: "middle", c: V("text-2") })}`); }); }
+    else throw new Error("unknown " + k);
   }
-  out += `</g>`;
+  return `<svg class="pic" viewBox="0 0 400 220" aria-hidden="true">${heads("p", ["plan", "build", "check", "review", "merge", "learn", "back", "gold", "text-3"])}${under.join("")}${lines.join("")}${things.join("")}${over.join("")}</svg>`;
 }
-for (const t of T.filter((t) => !t.node && !t.edge)) out += `<text x="${t.x}" y="${t.y}" font-size="${t.s}" font-weight="${t.w}" fill="${t.c}"${t.s === 13 ? ' letter-spacing="1"' : ""}>${esc(t.t)}</text>`;
-svg.innerHTML = out + "</g>";
-// <tip>
-// hover card: a small picture of what the part does, placed beside the part
-document.head.insertAdjacentHTML("beforeend", `<style>${TIP_CSS}</style>`);
-const tip = document.getElementById("tip");
-let tipFor = null;
-function showTip(id) {
-  const sc = SCENES[id];
-  if (!sc) return hideTip();
-  if (tipFor !== id) { tip.innerHTML = tipHTML(byId[id], sc, "t"); tipFor = id; }
-  const r = svg.querySelector(`.node[data-id="${id}"]`).getBoundingClientRect(), m = 14, vw = innerWidth, vh = innerHeight, tw = tip.offsetWidth, th = tip.offsetHeight;
-  let x = r.right + m + tw <= vw - 8 ? r.right + m : r.left - m - tw >= 8 ? r.left - m - tw : null, y;
-  if (x !== null) y = Math.max(8, Math.min(r.top + r.height / 2 - th / 2, vh - th - 8));
-  else { x = Math.max(8, Math.min(r.left + r.width / 2 - tw / 2, vw - tw - 8)); y = r.bottom + m + th <= vh - 8 ? r.bottom + m : Math.max(8, r.top - m - th); }
-  tip.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
-  tip.classList.add("on");
-}
-function hideTip() { tip.classList.remove("on"); }
-// </tip>
-// hover a part: show only its lines and its card
-svg.addEventListener("pointerover", (ev) => {
-  const g = ev.target.closest(".node");
-  if (!g) return;
-  const id = g.dataset.id, keep = new Set([id]);
-  svg.querySelectorAll(".edge").forEach((el) => {
-    const on = el.dataset.f === id || el.dataset.t === id;
-    el.classList.toggle("hi", on);
-    if (on) keep.add(el.dataset.f), keep.add(el.dataset.t);
-  });
-  svg.querySelectorAll(".node").forEach((el) => el.classList.toggle("hi", keep.has(el.dataset.id)));
+/* ---------- pointing at a part shows it; a click or a tap keeps it open ---------- */
+let shown = null, pinned = null, wait = 0;
+const small = () => innerWidth <= 620;
+const nodeOf = (id) => svg.querySelector(`.part[data-id="${id}"]`);
+function show(id, pin) {
+  shown = id; pinned = pin ? id : null;
+  const near = new Set([id]), p = PARTS[id];
+  svg.querySelectorAll(".edge").forEach((e) => { const { f, t, u } = e.dataset, on = [f, t, u].includes(id); e.classList.toggle("hi", on); if (on) [f, t].forEach((x) => near.add(x)), u && near.add(u); });
+  svg.querySelectorAll(".part").forEach((n) => { n.classList.toggle("hi", near.has(n.dataset.id)); n.classList.toggle("on", n.dataset.id === id); });
   svg.classList.add("dim");
-  showTip(id);
+  panel.innerHTML = `<header><svg class="sym" viewBox="0 0 28 28" aria-hidden="true">${symbol(p.i, 1, 1, 26, p.c, "surface", 1.7)}</svg><h2>${esc(p.n)}</h2><span class="kind" style="background:${mix(p.c, 11, "surface")};color:${mix(p.c, 62, "text")}">${p.k}</span><button class="shut" type="button" title="Close" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24">${line("x", 0, 0, 24, "currentColor", 2.4)}</svg></button></header>${picture(SCENES[id])}<p>${esc(p.without)}</p>${p.idea ? `<p class="idea">${esc(p.idea)}</p>` : ""}`;
+  panel.classList.toggle("pinned", !!pin);
+  if (!small()) place(id, near);
+  panel.classList.add("show");
+}
+/* beside the part, where it hides the least of the parts it talks to */
+function place(id, near) {
+  const r = nodeOf(id).getBoundingClientRect(), m = 14, w = panel.offsetWidth, h = panel.offsetHeight, x1 = innerWidth - w - 12, y1 = innerHeight - 80 - h;
+  const inX = (x) => Math.max(12, Math.min(x, x1)), inY = (y) => Math.max(12, Math.min(y, y1)), midX = r.left + r.width / 2 - w / 2, midY = r.top + r.height / 2 - h / 2;
+  const at = [[midX, r.bottom + m], [midX, r.top - m - h], [r.right + m, midY], [r.left - m - w, midY], [r.right + m, 12], [r.left - m - w, 12], [r.right + m, y1], [r.left - m - w, y1], [midX, 12], [midX, y1]].map(([x, y]) => [inX(x), inY(y)]);
+  const cost = ([x, y]) => [...near].reduce((s, n) => { const q = nodeOf(n).getBoundingClientRect(), a = Math.min(x + w + 6, q.right) - Math.max(x - 6, q.left), b = Math.min(y + h + 6, q.bottom) - Math.max(y - 6, q.top); return a > 0 && b > 0 ? s + a * b * (n === id ? 20 : 1) : s; }, 0);
+  const [x, y] = at.map((p) => [p, cost(p)]).reduce((a, b) => (b[1] < a[1] - 1 ? b : a))[0];
+  panel.style.left = `${Math.round(x)}px`; panel.style.top = `${Math.round(y)}px`;
+}
+function hide() { clearTimeout(wait); room.style.paddingBottom = ""; shown = pinned = null; svg.classList.remove("dim"); svg.querySelectorAll(".on,.hi").forEach((n) => n.classList.remove("on", "hi")); panel.classList.remove("show", "pinned"); }
+function pin(id) {
+  show(id, true);
+  if (!small()) return;
+  // the sheet is at the bottom: bring the part above it
+  room.style.paddingBottom = `${panel.offsetHeight + 92}px`;
+  const r = nodeOf(id).getBoundingClientRect(), space = innerHeight - 76 - panel.offsetHeight - 24;
+  stage.scrollBy({ top: r.top + r.height / 2 - space / 2, left: r.left + r.width / 2 - innerWidth / 2, behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
+}
+svg.addEventListener("pointerover", (e) => { const n = e.target.closest(".part"); if (e.pointerType !== "mouse" || pinned || !n || drag) return; clearTimeout(wait); wait = setTimeout(() => show(n.dataset.id), shown ? 40 : 90); });
+svg.addEventListener("pointerout", (e) => { if (e.pointerType !== "mouse" || pinned || e.relatedTarget?.closest?.(".part")) return; clearTimeout(wait); wait = setTimeout(hide, 60); });
+panel.addEventListener("click", (e) => { if (e.target.closest(".shut")) { const n = nodeOf(pinned); hide(); n?.focus({ preventScroll: true }); } });
+addEventListener("keydown", (e) => {
+  const n = e.target.closest?.(".part");
+  if (n && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pin(n.dataset.id); } else if (e.key === "Escape") hide();
+  else if ((e.metaKey || e.ctrlKey) && ["=", "+", "-", "0"].includes(e.key)) { e.preventDefault(); e.key === "0" ? fit() : zoom(e.key === "-" ? 0.8 : 1.25); }
 });
-svg.addEventListener("pointerout", (ev) => { if (ev.target.closest(".node") && !ev.relatedTarget?.closest?.(".node")) { svg.classList.remove("dim"); hideTip(); } });
-// pan and zoom by moving the viewBox
-let vb = [0, 0, W, H], drag = null;
-const setVB = () => svg.setAttribute("viewBox", vb.join(" "));
-const toWorld = (cx, cy) => { const r = svg.getBoundingClientRect(), s = Math.max(vb[2] / r.width, vb[3] / r.height);
-  return [vb[0] + (cx - r.left - (r.width - vb[2] / s) / 2) * s, vb[1] + (cy - r.top - (r.height - vb[3] / s) / 2) * s]; };
-svg.addEventListener("wheel", (ev) => { ev.preventDefault(); hideTip(); const k = Math.exp(ev.deltaY * (ev.ctrlKey ? 0.01 : 0.0015)), [wx, wy] = toWorld(ev.clientX, ev.clientY);
-  const nw = Math.min(W * 1.5, Math.max(W / 8, vb[2] * k)), f = nw / vb[2];
-  vb = [wx - (wx - vb[0]) * f, wy - (wy - vb[1]) * f, nw, vb[3] * f]; setVB(); }, { passive: false });
-svg.addEventListener("pointerdown", (ev) => { drag = [ev.clientX, ev.clientY, vb[0], vb[1]]; svg.classList.add("drag"); svg.setPointerCapture(ev.pointerId); });
-svg.addEventListener("pointermove", (ev) => { if (!drag) return; if (Math.abs(ev.clientX - drag[0]) + Math.abs(ev.clientY - drag[1]) > 4) hideTip(); const r = svg.getBoundingClientRect(), s = Math.max(vb[2] / r.width, vb[3] / r.height);
-  vb[0] = drag[2] - (ev.clientX - drag[0]) * s; vb[1] = drag[3] - (ev.clientY - drag[1]) * s; setVB(); });
-svg.addEventListener("pointerup", () => { drag = null; svg.classList.remove("drag"); });
-svg.addEventListener("dblclick", () => { vb = [0, 0, W, H]; setVB(); });
-addEventListener("resize", hideTip);
-setVB();
+/* ---------- size: all of it on a computer, as high as the screen on a phone; pinch, drag, the bar ---------- */
+let k = 1, first = true;
+const all = () => Math.min(innerWidth / W, (innerHeight - 84) / H), best = () => (innerWidth < 860 ? Math.max(all(), Math.min(1, (innerHeight - 84) / H)) : all());
+function size(to, x = innerWidth / 2, y = (innerHeight - 68) / 2) {
+  const n = Math.max(all(), Math.min(3, to)), a = svg.getBoundingClientRect(), wx = (x - a.left) / k, wy = (y - a.top) / k;
+  k = n; first = Math.abs(n - best()) < 0.002;
+  svg.setAttribute("width", W * k); svg.setAttribute("height", H * k);
+  const dot = (k < 0.36 ? 120 : 30) * k;
+  room.style.backgroundSize = `${dot}px ${dot}px`;
+  const b = svg.getBoundingClientRect();
+  stage.scrollLeft += b.left + wx * k - x; stage.scrollTop += b.top + wy * k - y;
+  if (pinned && !small()) show(pinned, true);
+  tell();
+}
+const zoom = (f, x, y) => { if (!pinned) hide(); size(k * f, x, y); };
+/* pressed again at its first size: all of it (a phone starts closer in) */
+function fit() { const to = first && best() > all() + 0.002 ? all() : best(); size(to); if (first) stage.scrollTo(0, 0); }
+const says = () => `${Math.round(k * 100)}%`;
+function tell() { if (own) $("size").textContent = says(); else try { parent.dispatchEvent(new parent.CustomEvent("factory:size", { detail: says() })); } catch { /* another site shows this page */ } }
+stage.addEventListener("wheel", (e) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); const d = Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode ? 18 : 1))); zoom(Math.exp(-d * 0.0085), e.clientX, e.clientY); }, { passive: false });
+let drag = null, moved = false;
+stage.addEventListener("pointerdown", (e) => { moved = false; if (e.pointerType === "mouse" && e.button === 0) drag = [e.clientX, e.clientY, stage.scrollLeft, stage.scrollTop]; });
+addEventListener("pointermove", (e) => { if (!drag) return; const dx = e.clientX - drag[0], dy = e.clientY - drag[1]; if (!moved && Math.hypot(dx, dy) < 4) return; if (!moved) { moved = true; stage.classList.add("drag"); if (!pinned) hide(); } stage.scrollLeft = drag[2] - dx; stage.scrollTop = drag[3] - dy; });
+addEventListener("pointerup", () => { drag = null; stage.classList.remove("drag"); });
+stage.addEventListener("click", (e) => { if (moved) return; const n = e.target.closest(".part"); clearTimeout(wait); if (n && n.dataset.id !== pinned) pin(n.dataset.id); else hide(); });
+let pinch = null;
+const two = (e) => { const [a, b] = e.touches; return [Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2]; };
+stage.addEventListener("touchstart", (e) => { if (e.touches.length === 2) { const [d, x, y] = two(e); pinch = { d, x, y, k }; moved = true; } }, { passive: true });
+stage.addEventListener("touchmove", (e) => { if (!pinch || e.touches.length !== 2) return; e.preventDefault(); const [d, x, y] = two(e); stage.scrollLeft += pinch.x - x; stage.scrollTop += pinch.y - y; size((pinch.k * d) / pinch.d, x, y); pinch.x = x; pinch.y = y; }, { passive: false });
+stage.addEventListener("touchend", (e) => { if (e.touches.length < 2) pinch = null; });
+addEventListener("gesturestart", (e) => e.preventDefault());
+addEventListener("resize", () => size(first ? best() : k));
+/* ---------- light and dark, the same choice as the rest of the site ---------- */
+const dark = (on) => { document.documentElement.toggleAttribute("data-theme", !!on); if (on) document.documentElement.setAttribute("data-theme", "dark"); };
+const own = parent === window;
+try { dark(JSON.parse(localStorage.getItem("smfb:theme")) === "dark"); } catch { /* no storage: light */ }
+if (own) {
+  const bar = $("bar"), ico = (n) => `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">${line(n, 0, 0, 24, "currentColor", 1.9)}</svg>`;
+  const add = (id, title, html, on) => { const b = document.createElement("button"); b.id = id; b.type = "button"; b.title = title; b.setAttribute("aria-label", title); b.innerHTML = html; b.onclick = on; bar.append(b); return b; };
+  add("out", "Zoom out", ico("minus"), () => zoom(0.8)); add("size", "See it all", "", fit); add("in", "Zoom in", ico("plus"), () => zoom(1.25)); bar.append(document.createElement("i"));
+  const moon = add("moon", "", "", () => { dark(!isDark()); try { localStorage.setItem("smfb:theme", JSON.stringify(isDark() ? "dark" : "light")); } catch { /* no storage */ } face(); });
+  const isDark = () => document.documentElement.dataset.theme === "dark", face = () => { moon.innerHTML = ico(isDark() ? "sun" : "moon"); moon.title = isDark() ? "Light mode" : "Dark mode"; moon.setAttribute("aria-label", moon.title); };
+  face(); bar.hidden = false;
+}
+window.factory = { zoom, fit, dark, tell, pin, hide, parts: Object.keys(PARTS), size: () => k };
+draw();
+size(best());
+stage.scrollTo(0, 0);
 </script>
 </body>
 </html>
