@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AI Software Factory</title>
+<script>
+  // light or dark before anything is drawn, the same choice as the rest of the site
+  try { if (/dark/.test(localStorage.getItem("smfb:theme"))) document.documentElement.setAttribute("data-theme", "dark"); } catch { /* no storage: light */ }
+</script>
 <style>
   :root{--font:system-ui,-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
     --page:#f5f5f7;--surface:#fff;--text:#1d1d1f;--text-2:#6e6e73;--text-3:#8e8e93;--hair:rgba(0,0,0,.12);--line:rgba(0,0,0,.09);--fill:#f4f4f6;--fill-2:#e4e4e9;--under:rgba(0,0,0,.045);--dots:rgba(0,0,0,.075);
@@ -844,7 +848,6 @@ addEventListener("resize", () => size(first ? best() : k));
 /* ---------- light and dark, the same choice as the rest of the site ---------- */
 const dark = (on) => { document.documentElement.toggleAttribute("data-theme", !!on); if (on) document.documentElement.setAttribute("data-theme", "dark"); };
 const own = parent === window;
-try { dark(JSON.parse(localStorage.getItem("smfb:theme")) === "dark"); } catch { /* no storage: light */ }
 if (own) {
   const bar = $("bar"), ico = (n) => `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">${line(n, 0, 0, 24, "currentColor", 1.9)}</svg>`;
   const add = (id, title, html, on) => { const b = document.createElement("button"); b.id = id; b.type = "button"; b.title = title; b.setAttribute("aria-label", title); b.innerHTML = html; b.onclick = on; bar.append(b); return b; };
